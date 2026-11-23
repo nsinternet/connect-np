@@ -1,0 +1,631 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile with display information, presence and statistics",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "maxLength": 100 },
+        "username": { "type": "string", "maxLength": 50, "pattern": "^[a-zA-Z0-9_.]+$" },
+        "email": { "type": "string", "maxLength": 120 },
+        "phoneNumber": { "type": "string", "maxLength": 30 },
+        "photoURL": { "type": "string", "maxLength": 5000 },
+        "coverURL": { "type": "string", "maxLength": 5000 },
+        "bio": { "type": "string", "maxLength": 500 },
+        "location": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "enum": ["online", "offline", "away"] },
+        "lastSeen": { "type": "string", "maxLength": 40 },
+        "followersCount": { "type": "number" },
+        "followingCount": { "type": "number" },
+        "isVerified": { "type": "boolean" },
+        "verifiedBadgeType": { "type": "string", "enum": ["purple_tick", "blue_tick", "gold_tick"] },
+        "badgeTier": { "type": "string", "enum": ["monthly", "yearly", "lifetime"] },
+        "badgePurchasedAt": { "type": "string", "maxLength": 40 },
+        "badgeExpiresAt": { "type": "string", "maxLength": 40 },
+        "verificationPaymentMethod": { "type": "string", "enum": ["esewa", "khalti", "mobile_banking"] },
+        "verificationTxnId": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "blockedUserIds": { "type": "array" },
+        "fcmToken": { "type": "string", "maxLength": 512 },
+        "fcmTokens": { "type": "array" },
+        "notificationSettings": { "type": "object" },
+        "monetizationEnabled": { "type": "boolean" },
+        "adsEnabled": { "type": "boolean" },
+        "monetizationTier": { "type": "string", "enum": ["starter", "rising", "partner"] },
+        "payoutMethod": { "type": "string", "enum": ["esewa", "khalti", "mobile_banking"] },
+        "payoutAccount": { "type": "string", "maxLength": 80 },
+        "payoutAccountName": { "type": "string", "maxLength": 100 },
+        "newsTopics": { "type": "array" },
+        "newsCity": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["uid", "fullName", "username", "email", "createdAt"]
+    },
+    "Chat": {
+      "title": "Chat",
+      "description": "One-on-one direct chat or multi-user group chat room",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["direct", "group"] },
+        "participantIds": { "type": "array" },
+        "name": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 500 },
+        "photoURL": { "type": "string", "maxLength": 5000 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "adminIds": { "type": "array" },
+        "lastMessage": { "type": "object" },
+        "lastMessageTimestamp": { "type": "string", "maxLength": 40 },
+        "pinnedMessageId": { "type": "string", "maxLength": 128 },
+        "archivedFor": { "type": "array" },
+        "mutedFor": { "type": "array" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "type", "participantIds", "createdAt", "updatedAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Message within a direct or group conversation",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "chatId": { "type": "string", "maxLength": 128 },
+        "senderId": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "maxLength": 100 },
+        "senderPhotoURL": { "type": "string", "maxLength": 5000 },
+        "content": { "type": "string", "maxLength": 5000 },
+        "type": { "type": "string", "enum": ["text", "image", "video", "audio", "file", "system"] },
+        "mediaUrl": { "type": "string", "maxLength": 5000 },
+        "fileName": { "type": "string", "maxLength": 255 },
+        "fileSize": { "type": "number" },
+        "duration": { "type": "number" },
+        "replyTo": { "type": "object" },
+        "reactions": { "type": "object" },
+        "isRead": { "type": "boolean" },
+        "readAt": { "type": "string", "maxLength": 40 },
+        "readBy": { "type": "array" },
+        "deliveredTo": { "type": "array" },
+        "isEdited": { "type": "boolean" },
+        "isDeleted": { "type": "boolean" },
+        "isPinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "chatId", "senderId", "senderName", "type", "createdAt"]
+    },
+    "Story": {
+      "title": "Story",
+      "description": "Ephemeral 24-hour media story",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "authorId": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 100 },
+        "authorPhotoURL": { "type": "string", "maxLength": 5000 },
+        "type": { "type": "string", "enum": ["image", "video", "text"] },
+        "mediaUrl": { "type": "string", "maxLength": 5000 },
+        "textContent": { "type": "string", "maxLength": 1000 },
+        "backgroundColor": { "type": "string", "maxLength": 30 },
+        "caption": { "type": "string", "maxLength": 500 },
+        "viewers": { "type": "array" },
+        "reactions": { "type": "object" },
+        "expiresAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "authorId", "authorName", "type", "expiresAt", "createdAt"]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "Feed post with multiple images, video, caption and engagement",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "authorId": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 100 },
+        "authorPhotoURL": { "type": "string", "maxLength": 5000 },
+        "caption": { "type": "string", "maxLength": 3000 },
+        "mediaUrls": { "type": "array" },
+        "mediaType": { "type": "string", "enum": ["image", "video", "text"] },
+        "hashtags": { "type": "array" },
+        "likesCount": { "type": "number" },
+        "likedBy": { "type": "array" },
+        "commentsCount": { "type": "number" },
+        "savedBy": { "type": "array" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "authorId", "authorName", "caption", "createdAt"]
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "Comment or reply on a social post",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "postId": { "type": "string", "maxLength": 128 },
+        "authorId": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 100 },
+        "authorPhotoURL": { "type": "string", "maxLength": 5000 },
+        "content": { "type": "string", "maxLength": 1000 },
+        "parentId": { "type": "string", "maxLength": 128 },
+        "likesCount": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "postId", "authorId", "authorName", "content", "createdAt"]
+    },
+    "Call": {
+      "title": "Call",
+      "description": "WebRTC voice or video call signaling and session metadata",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "callerId": { "type": "string", "maxLength": 128 },
+        "callerName": { "type": "string", "maxLength": 100 },
+        "callerPhotoURL": { "type": "string", "maxLength": 5000 },
+        "receiverId": { "type": "string", "maxLength": 128 },
+        "receiverName": { "type": "string", "maxLength": 100 },
+        "receiverPhotoURL": { "type": "string", "maxLength": 5000 },
+        "isGroup": { "type": "boolean" },
+        "participantIds": { "type": "array" },
+        "type": { "type": "string", "enum": ["audio", "video"] },
+        "status": { "type": "string", "enum": ["ringing", "accepted", "rejected", "ended", "missed"] },
+        "duration": { "type": "number" },
+        "offer": { "type": "object" },
+        "answer": { "type": "object" },
+        "startedAt": { "type": "string", "maxLength": 40 },
+        "endedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "callerId", "callerName", "receiverId", "type", "status", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User notification event",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "senderId": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "maxLength": 100 },
+        "senderPhotoURL": { "type": "string", "maxLength": 5000 },
+        "type": { "type": "string", "enum": ["message", "call", "missed_call", "friend_request", "follower", "like", "comment", "story_reaction"] },
+        "title": { "type": "string", "maxLength": 200 },
+        "body": { "type": "string", "maxLength": 500 },
+        "link": { "type": "string", "maxLength": 500 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "userId", "type", "title", "body", "createdAt"]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Friend request or connection invite between users",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "fromUserId": { "type": "string", "maxLength": 128 },
+        "fromUserName": { "type": "string", "maxLength": 100 },
+        "fromUserUsername": { "type": "string", "maxLength": 50 },
+        "fromUserPhoto": { "type": "string", "maxLength": 5000 },
+        "toUserId": { "type": "string", "maxLength": 128 },
+        "toUserName": { "type": "string", "maxLength": 100 },
+        "toUserUsername": { "type": "string", "maxLength": 50 },
+        "toUserPhoto": { "type": "string", "maxLength": 5000 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected"] },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "fromUserId", "toUserId", "status", "createdAt"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "Content or user moderation report",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "reporterId": { "type": "string", "maxLength": 128 },
+        "reporterName": { "type": "string", "maxLength": 100 },
+        "targetType": { "type": "string", "enum": ["user", "post", "message"] },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["pending", "resolved", "dismissed"] },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "reporterId", "targetType", "targetId", "reason", "status", "createdAt"]
+    },
+    "VerificationOrder": {
+      "title": "VerificationOrder",
+      "description": "Purple tick verification orders and payments via eSewa, Khalti and Mobile Banking in NPR",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 100 },
+        "userEmail": { "type": "string", "maxLength": 120 },
+        "badgeType": { "type": "string", "enum": ["purple_tick", "blue_tick", "gold_tick"] },
+        "badgeTier": { "type": "string", "enum": ["monthly", "yearly", "lifetime"] },
+        "amountNPR": { "type": "number" },
+        "currency": { "type": "string", "enum": ["NPR"] },
+        "paymentGateway": { "type": "string", "enum": ["esewa", "khalti", "mobile_banking"] },
+        "gatewayAccountOrPhone": { "type": "string", "maxLength": 50 },
+        "bankName": { "type": "string", "maxLength": 100 },
+        "transactionId": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "enum": ["completed", "pending", "failed"] },
+        "purchasedAt": { "type": "string", "maxLength": 40 },
+        "expiresAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "userId", "badgeType", "badgeTier", "amountNPR", "currency", "paymentGateway", "transactionId", "status", "purchasedAt"]
+    },
+    "CalendarEvent": {
+      "title": "CalendarEvent",
+      "description": "Personal Nepali Calendar (Bikram Sambat) reminder or custom event",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "bsYear": { "type": "number" },
+        "bsMonth": { "type": "number" },
+        "bsDay": { "type": "number" },
+        "adDate": { "type": "string", "maxLength": 20 },
+        "title": { "type": "string", "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 500 },
+        "category": { "type": "string", "enum": ["personal", "birthday", "festival", "meeting", "reminder"] },
+        "reminderTime": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "userId", "bsYear", "bsMonth", "bsDay", "adDate", "title", "category", "createdAt"]
+    },
+    "CreatorTransaction": {
+      "title": "CreatorTransaction",
+      "description": "NPR creator tip, gift, post boost, ad reward, or ad campaign ledger record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["tip", "post_boost", "creator_bonus", "ad_reward", "ad_campaign"] },
+        "fromUserId": { "type": "string", "maxLength": 128 },
+        "fromUserName": { "type": "string", "maxLength": 100 },
+        "fromUserPhoto": { "type": "string", "maxLength": 4500 },
+        "toUserId": { "type": "string", "maxLength": 128 },
+        "toUserName": { "type": "string", "maxLength": 100 },
+        "postId": { "type": "string", "maxLength": 128 },
+        "giftId": { "type": "string", "maxLength": 50 },
+        "giftLabel": { "type": "string", "maxLength": 80 },
+        "amountNPR": { "type": "number" },
+        "currency": { "type": "string", "enum": ["NPR"] },
+        "paymentGateway": { "type": "string", "enum": ["esewa", "khalti", "mobile_banking", "ad_network"] },
+        "transactionId": { "type": "string", "maxLength": 100 },
+        "message": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["completed"] },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "type", "fromUserId", "toUserId", "amountNPR", "currency", "paymentGateway", "transactionId", "status", "createdAt"]
+    },
+    "AdCampaign": {
+      "title": "AdCampaign",
+      "description": "Sponsored in-app ad campaign displayed across feed, banners, and rewarded ad slots",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "advertiserName": { "type": "string", "maxLength": 80 },
+        "headline": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 300 },
+        "ctaLabel": { "type": "string", "maxLength": 40 },
+        "targetUrl": { "type": "string", "maxLength": 500 },
+        "placement": { "type": "string", "enum": ["feed", "banner", "rewarded"] },
+        "creativeTheme": { "type": "string", "enum": ["tourism", "coffee", "fintech", "custom"] },
+        "imageUrl": { "type": "string", "maxLength": 4500 },
+        "budgetNPR": { "type": "number" },
+        "rewardPerViewNPR": { "type": "number" },
+        "impressionsCount": { "type": "number" },
+        "clicksCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "paused", "completed"] },
+        "paymentGateway": { "type": "string", "enum": ["esewa", "khalti", "mobile_banking"] },
+        "transactionId": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "ownerId", "advertiserName", "headline", "description", "ctaLabel", "placement", "creativeTheme", "budgetNPR", "rewardPerViewNPR", "impressionsCount", "clicksCount", "status", "paymentGateway", "transactionId", "createdAt"]
+    },
+    "PayoutRequest": {
+      "title": "PayoutRequest",
+      "description": "Creator monetization payout withdrawal request via eSewa, Khalti, or Bank",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 100 },
+        "amountNPR": { "type": "number" },
+        "currency": { "type": "string", "enum": ["NPR"] },
+        "paymentGateway": { "type": "string", "enum": ["esewa", "khalti", "mobile_banking"] },
+        "accountNumber": { "type": "string", "maxLength": 80 },
+        "accountName": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "enum": ["pending", "processing", "paid", "rejected"] },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "userId", "amountNPR", "currency", "paymentGateway", "accountNumber", "accountName", "status", "createdAt"]
+    },
+    "LiveLocation": {
+      "title": "LiveLocation",
+      "description": "Opt-in real-time GPS location shared with explicitly chosen contacts",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 100 },
+        "username": { "type": "string", "maxLength": 50 },
+        "userPhotoURL": { "type": "string", "maxLength": 5000 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "accuracy": { "type": "number" },
+        "speed": { "type": "number" },
+        "heading": { "type": "number" },
+        "isSharing": { "type": "boolean" },
+        "statusNote": { "type": "string", "maxLength": 120 },
+        "sharedWithIds": { "type": "array" },
+        "expiresAt": { "type": "string", "maxLength": 40 },
+        "startedAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["userId", "userName", "username", "lat", "lng", "isSharing", "sharedWithIds", "startedAt", "updatedAt"]
+    },
+    "LibraryBook": {
+      "title": "LibraryBook",
+      "description": "E-Library book, study guide, or community-published digital note with multi-chapter readable content",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "subtitle": { "type": "string", "maxLength": 220 },
+        "authorName": { "type": "string", "maxLength": 100 },
+        "uploaderId": { "type": "string", "maxLength": 128 },
+        "uploaderName": { "type": "string", "maxLength": 100 },
+        "category": { "type": "string", "enum": ["literature", "exam_prep", "lok_sewa", "history", "technology", "science", "business", "language"] },
+        "language": { "type": "string", "enum": ["English", "Nepali", "Bilingual"] },
+        "description": { "type": "string", "maxLength": 1200 },
+        "coverStyle": { "type": "string", "enum": ["indigo", "crimson", "emerald", "amber", "slate", "royal"] },
+        "coverImageUrl": { "type": "string", "maxLength": 5000 },
+        "resourceUrl": { "type": "string", "maxLength": 1000 },
+        "chapters": { "type": "array" },
+        "readTimeMinutes": { "type": "number" },
+        "readsCount": { "type": "number" },
+        "likesCount": { "type": "number" },
+        "likedBy": { "type": "array" },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "title", "authorName", "uploaderId", "uploaderName", "category", "language", "description", "coverStyle", "chapters", "readTimeMinutes", "readsCount", "likesCount", "likedBy", "isPublished", "createdAt"]
+    },
+    "LibraryProgress": {
+      "title": "LibraryProgress",
+      "description": "Private per-user E-Library bookshelf bookmark, chapter reading progress, and personal study notes",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "bookId": { "type": "string", "maxLength": 128 },
+        "bookTitle": { "type": "string", "maxLength": 160 },
+        "currentChapterIndex": { "type": "number" },
+        "progressPercent": { "type": "number" },
+        "isBookmarked": { "type": "boolean" },
+        "personalNote": { "type": "string", "maxLength": 2000 },
+        "lastReadAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "userId", "bookId", "bookTitle", "currentChapterIndex", "progressPercent", "isBookmarked", "lastReadAt", "createdAt", "updatedAt"]
+    },
+    "RadioStation": {
+      "title": "RadioStation",
+      "description": "Community-submitted Nepali FM or online radio station stream",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "streamUrl": { "type": "string", "maxLength": 1000 },
+        "frequency": { "type": "string", "maxLength": 30 },
+        "province": { "type": "string", "enum": ["National", "Bagmati", "Gandaki", "Koshi", "Madhesh", "Lumbini", "Karnali", "Sudurpashchim", "International"] },
+        "city": { "type": "string", "maxLength": 80 },
+        "country": { "type": "string", "maxLength": 60 },
+        "countryCode": { "type": "string", "maxLength": 10 },
+        "genre": { "type": "string", "maxLength": 60 },
+        "language": { "type": "string", "maxLength": 40 },
+        "uploaderId": { "type": "string", "maxLength": 128 },
+        "uploaderName": { "type": "string", "maxLength": 100 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "name", "streamUrl", "province", "country", "countryCode", "genre", "uploaderId", "uploaderName", "isActive", "createdAt"]
+    },
+    "RadioPreferences": {
+      "title": "RadioPreferences",
+      "description": "Private per-user synced favorite and recently played radio station IDs",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "favoriteStationIds": { "type": "array" },
+        "recentStationIds": { "type": "array" },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["userId", "favoriteStationIds", "recentStationIds", "updatedAt"]
+    },
+    "NewsPost": {
+      "title": "NewsPost",
+      "description": "User-submitted Nepali or English local news post published on the Nepal News page",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "headline": { "type": "string", "maxLength": 200 },
+        "content": { "type": "string", "maxLength": 4000 },
+        "category": { "type": "string", "maxLength": 60 },
+        "location": { "type": "string", "maxLength": 80 },
+        "language": { "type": "string", "enum": ["np", "en"] },
+        "sourceName": { "type": "string", "maxLength": 100 },
+        "sourceUrl": { "type": "string", "maxLength": 1000 },
+        "imageUrl": { "type": "string", "maxLength": 350000 },
+        "isBreaking": { "type": "boolean" },
+        "authorId": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 100 },
+        "authorPhotoURL": { "type": "string", "maxLength": 5000 },
+        "likesCount": { "type": "number" },
+        "likedBy": { "type": "array" },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "headline", "content", "category", "location", "language", "sourceName", "isBreaking", "authorId", "authorName", "likesCount", "likedBy", "isPublished", "createdAt"]
+    },
+    "TvChannel": {
+      "title": "TvChannel",
+      "description": "Community-submitted Nepali or International Live TV channel stream (HLS M3U8, YouTube Live, or direct video)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "streamUrl": { "type": "string", "maxLength": 1000 },
+        "streamType": { "type": "string", "enum": ["hls", "youtube", "video"] },
+        "category": { "type": "string", "enum": ["News", "General", "Entertainment", "Sports", "Business", "Music", "Documentary", "Spiritual", "Kids"] },
+        "country": { "type": "string", "maxLength": 60 },
+        "countryCode": { "type": "string", "maxLength": 10 },
+        "language": { "type": "string", "maxLength": 40 },
+        "quality": { "type": "string", "maxLength": 20 },
+        "logoUrl": { "type": "string", "maxLength": 1000 },
+        "description": { "type": "string", "maxLength": 240 },
+        "uploaderId": { "type": "string", "maxLength": 128 },
+        "uploaderName": { "type": "string", "maxLength": 100 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "name", "streamUrl", "streamType", "category", "country", "countryCode", "uploaderId", "uploaderName", "isActive", "createdAt"]
+    },
+    "TvPreferences": {
+      "title": "TvPreferences",
+      "description": "Private per-user favorite and recently watched Live TV channels",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "favoriteChannelIds": { "type": "array" },
+        "recentChannelIds": { "type": "array" },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["userId", "favoriteChannelIds", "recentChannelIds", "updatedAt"]
+    },
+    "AiChatSession": {
+      "title": "AiChatSession",
+      "description": "Private per-user AI assistant conversation session and message history",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 140 },
+        "mode": { "type": "string", "enum": ["general", "nepali", "study", "coding"] },
+        "messages": { "type": "array" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "userId", "title", "mode", "messages", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles and account data"
+    },
+    "/chats/{chatId}": {
+      "schema": "Chat",
+      "description": "Chat conversations"
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": "Message",
+      "description": "Messages inside a conversation"
+    },
+    "/stories/{storyId}": {
+      "schema": "Story",
+      "description": "24h status stories"
+    },
+    "/posts/{postId}": {
+      "schema": "Post",
+      "description": "Feed posts"
+    },
+    "/posts/{postId}/comments/{commentId}": {
+      "schema": "Comment",
+      "description": "Comments on posts"
+    },
+    "/calls/{callId}": {
+      "schema": "Call",
+      "description": "Voice and video call records and WebRTC signaling sessions"
+    },
+    "/notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "User notifications"
+    },
+    "/friend_requests/{requestId}": {
+      "schema": "FriendRequest",
+      "description": "Friend and connection requests"
+    },
+    "/reports/{reportId}": {
+      "schema": "Report",
+      "description": "Moderation reports"
+    },
+    "/verification_orders/{orderId}": {
+      "schema": "VerificationOrder",
+      "description": "Purple tick verification orders and NPR payment receipts"
+    },
+    "/calendar_events/{eventId}": {
+      "schema": "CalendarEvent",
+      "description": "Personal Nepali Calendar (BS) reminders and events"
+    },
+    "/creator_transactions/{txnId}": {
+      "schema": "CreatorTransaction",
+      "description": "Creator monetization tips, gifts, and post boosts in NPR"
+    },
+    "/payout_requests/{payoutId}": {
+      "schema": "PayoutRequest",
+      "description": "Creator NPR payout withdrawal requests"
+    },
+    "/ad_campaigns/{adId}": {
+      "schema": "AdCampaign",
+      "description": "Sponsored in-app ad campaigns across feed, banner, and rewarded placements"
+    },
+    "/live_locations/{userId}": {
+      "schema": "LiveLocation",
+      "description": "Opt-in real-time GPS location sharing records readable only by owner and explicitly selected recipients"
+    },
+    "/library_books/{bookId}": {
+      "schema": "LibraryBook",
+      "description": "Community-published e-books, study guides, and digital library notes"
+    },
+    "/library_progress/{progressId}": {
+      "schema": "LibraryProgress",
+      "description": "Private per-user reading progress, bookmarks, and personal study notes"
+    },
+    "/radio_stations/{stationId}": {
+      "schema": "RadioStation",
+      "description": "Community-submitted Nepali FM and online radio streams"
+    },
+    "/radio_preferences/{userId}": {
+      "schema": "RadioPreferences",
+      "description": "Private per-user favorite and recently played radio stations"
+    },
+    "/news_posts/{newsPostId}": {
+      "schema": "NewsPost",
+      "description": "Community-submitted Nepali and English local news articles published on the Nepal News page"
+    },
+    "/tv_channels/{channelId}": {
+      "schema": "TvChannel",
+      "description": "Community-submitted Nepali and International Live TV channels"
+    },
+    "/tv_preferences/{userId}": {
+      "schema": "TvPreferences",
+      "description": "Private per-user favorite and recently watched Live TV channels"
+    },
+    "/ai_chat_sessions/{sessionId}": {
+      "schema": "AiChatSession",
+      "description": "Private per-user AI chatbot conversation sessions synced across devices"
+    }
+  }
+}

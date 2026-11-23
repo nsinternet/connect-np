@@ -1,0 +1,9 @@
+{
+  "name": "CONNECT PRO",
+  "description": "All-in-one social messaging and networking platform featuring real-time chat, WebRTC voice/video calling, 24h stories, social feed, and group management.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

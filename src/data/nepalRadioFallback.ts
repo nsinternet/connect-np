@@ -1,0 +1,118 @@
+import { NepalProvince, RadioStation } from '../types';
+
+export const NEPAL_PROVINCE_FILTERS: Array<{
+  id: 'all' | NepalProvince;
+  label: string;
+}> = [
+  { id: 'all', label: 'All Nepal' },
+  { id: 'Bagmati', label: 'Bagmati' },
+  { id: 'Gandaki', label: 'Gandaki' },
+  { id: 'Koshi', label: 'Koshi' },
+  { id: 'Madhesh', label: 'Madhesh' },
+  { id: 'Lumbini', label: 'Lumbini' },
+  { id: 'Karnali', label: 'Karnali' },
+  { id: 'Sudurpashchim', label: 'Sudurpashchim' },
+  { id: 'National', label: 'National' },
+];
+
+export const WORLD_GENRE_FILTERS: Array<{
+  id: string;
+  label: string;
+}> = [
+  { id: '', label: 'Top Global' },
+  { id: 'news', label: 'News & Talk' },
+  { id: 'pop', label: 'Pop & Hits' },
+  { id: 'bollywood', label: 'Hindi & Bollywood' },
+  { id: 'lofi', label: 'Lo-Fi & Chill' },
+  { id: 'classical', label: 'Classical' },
+  { id: 'folk', label: 'Folk & Acoustic' },
+  { id: 'devotional', label: 'Devotional' },
+  { id: 'sports', label: 'Sports' },
+];
+
+export const CURATED_NEPAL_FALLBACK_STATIONS: RadioStation[] = [
+  {
+    id: 'curated_radio_kantipur',
+    name: 'Radio Kantipur 96.1 FM',
+    streamUrl: 'https://radio-broadcast.ekantipur.com/stream',
+    frequency: '96.1 MHz',
+    province: 'Bagmati',
+    city: 'Kathmandu',
+    country: 'Nepal',
+    countryCode: 'NP',
+    genre: 'News & Music',
+    language: 'Nepali',
+    codec: 'MP3',
+    bitrate: 128,
+  },
+  {
+    id: 'curated_ujyaalo_90',
+    name: 'Ujyaalo 90 Network',
+    streamUrl: 'https://stream-151.zeno.fm/h527zwd11uquv',
+    frequency: '90.0 MHz',
+    province: 'Bagmati',
+    city: 'Lalitpur',
+    country: 'Nepal',
+    countryCode: 'NP',
+    genre: 'News & Current Affairs',
+    language: 'Nepali',
+    codec: 'MP3',
+    bitrate: 128,
+  },
+  {
+    id: 'curated_hits_fm_912',
+    name: 'Hits FM 91.2',
+    streamUrl: 'https://usa15.fastcast4u.com/proxy/hitsfm912?mp=/1',
+    frequency: '91.2 MHz',
+    province: 'Bagmati',
+    city: 'Kathmandu',
+    country: 'Nepal',
+    countryCode: 'NP',
+    genre: 'Nepali Pop & Hits',
+    language: 'Nepali',
+    codec: 'MP3',
+    bitrate: 128,
+  },
+  {
+    id: 'curated_kalika_fm',
+    name: 'Kalika FM 95.2',
+    streamUrl: 'https://streaming.softnep.net:10828/;stream.nsv',
+    frequency: '95.2 MHz',
+    province: 'Bagmati',
+    city: 'Chitwan',
+    country: 'Nepal',
+    countryCode: 'NP',
+    genre: 'Folk & Hits',
+    language: 'Nepali',
+    codec: 'MP3',
+    bitrate: 96,
+  },
+  {
+    id: 'curated_radio_annapurna',
+    name: 'Radio Annapurna Nepal 94.0 FM',
+    streamUrl: 'https://stream.zeno.fm/49y3b7s50tzuv',
+    frequency: '94.0 MHz',
+    province: 'Gandaki',
+    city: 'Pokhara',
+    country: 'Nepal',
+    countryCode: 'NP',
+    genre: 'News & Community',
+    language: 'Nepali',
+    codec: 'MP3',
+    bitrate: 96,
+  },
+  {
+    id: 'curated_radio_sagarmatha',
+    name: 'Radio Sagarmatha 102.4 FM',
+    streamUrl: 'https://stream.zeno.fm/7g8r4w26p0hvv',
+    frequency: '102.4 MHz',
+    province: 'Bagmati',
+    city: 'Lalitpur',
+    country: 'Nepal',
+    countryCode: 'NP',
+    genre: 'Community & Culture',
+    language: 'Nepali',
+    codec: 'MP3',
+    bitrate: 96,
+  },
+];
