@@ -70,6 +70,7 @@ import { MessageReactionPicker, QUICK_REACTION_EMOJIS } from './MessageReactionP
 import { AudioVoicePlayer } from '../Media/AudioVoicePlayer';
 import { generateSyntheticAudioBlob } from '../../utils/media';
 import { PurpleTickBadge } from '../Verification/PurpleTickBadge';
+import { resolveMediaUrl } from '../../utils/api';
 
 interface ChatViewProps {
   initialChatId?: string | null;
@@ -2032,11 +2033,11 @@ export const ChatView: React.FC<ChatViewProps> = ({
                       {msg.type === 'image' && msg.mediaUrl && (
                         <div className="rounded-2xl overflow-hidden mb-1.5 border border-black/10">
                           <img
-                            src={msg.mediaUrl}
+                            src={resolveMediaUrl(msg.mediaUrl)}
                             alt="Attachment"
                             referrerPolicy="no-referrer"
                             className="max-h-72 w-full object-cover hover:scale-102 transition-transform cursor-pointer"
-                            onClick={() => setLightboxImageUrl(msg.mediaUrl || null)}
+                            onClick={() => setLightboxImageUrl(resolveMediaUrl(msg.mediaUrl || '') || null)}
                           />
                         </div>
                       )}
@@ -2044,7 +2045,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                       {(msg.type === 'video' || (msg.type === 'file' && isVideoUrl(msg.mediaUrl || '', msg.type))) && msg.mediaUrl && (
                         <div className="rounded-2xl overflow-hidden mb-1.5 border border-black/10 bg-black">
                           <video
-                            src={msg.mediaUrl}
+                            src={resolveMediaUrl(msg.mediaUrl)}
                             controls
                             playsInline
                             preload="metadata"
@@ -2056,7 +2057,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                       {msg.type === 'audio' && msg.mediaUrl && (
                         <div className="mb-1">
                           <AudioVoicePlayer
-                            src={msg.mediaUrl}
+                            src={resolveMediaUrl(msg.mediaUrl)}
                             duration={msg.duration}
                             isSender={isMine}
                           />
@@ -2065,7 +2066,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
                       {msg.type === 'file' && msg.mediaUrl && !isVideoUrl(msg.mediaUrl, msg.type) && (
                         <a
-                          href={msg.mediaUrl}
+                          href={resolveMediaUrl(msg.mediaUrl)}
                           target="_blank"
                           rel="noreferrer"
                           className="flex items-center gap-3 p-2.5 rounded-2xl bg-black/10 dark:bg-white/10 mb-1 hover:opacity-90"

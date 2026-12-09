@@ -86,20 +86,56 @@ export function extractYouTubeEmbedUrl(rawUrl: string): string | null {
   return null;
 }
 
+import { VERIFIED_TV_CHANNELS, parseIptvM3uClient } from '../data/tvFallback';
+import { apiUrl, isJsonResponse } from '../utils/api';
+
 export function buildProxiedTvStreamUrl(rawUrl: string): string {
-  return `/api/tv/proxy?url=${encodeURIComponent(rawUrl.trim())}`;
+  return apiUrl(`/api/tv/proxy?url=${encodeURIComponent(rawUrl.trim())}`);
 }
 
 export async function fetchLiveTvDirectory(signal?: AbortSignal): Promise<TvChannel[]> {
-  const response = await fetch('/api/tv/channels', { signal });
-  const data = await response.json().catch(() => null);
-  if (!response.ok) {
-    throw new Error(
-      (data && typeof data.error === 'string' && data.error) ||
-        `Unable to load Live TV channels (HTTP ${response.status}).`
-    );
+  try {
+    const response = await fetch(apiUrl('/api/tv/channels'), { signal });
+    if (response.ok && isJsonResponse(response)) {
+      const data = (await response.json()) as { channels?: TvChannel[] };
+      if (Array.isArray(data?.channels) && data.channels.length > 0) {
+        return data.channels;
+      }
+    }
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw err;
+    }
   }
-  return Array.isArray(data?.channels) ? (data.channels as TvChannel[]) : [];
+
+  // Static-host fallback: merge verified curated streams + live iptv-org Nepal M3U directory
+  const merged: TvChannel[] = [...VERIFIED_TV_CHANNELS];
+  const seenUrls = new Set(merged.map((c) => c.streamUrl.toLowerCase()));
+  const seenNames = new Set(
+    merged.map((c) => c.name.toLowerCase().replace(/\s+sd|\s+hd/g, '').trim())
+  );
+
+  try {
+    const iptvRes = await fetch('https://iptv-org.github.io/iptv/countries/np.m3u', {
+      signal: signal || AbortSignal.timeout(6000),
+    });
+    if (iptvRes.ok) {
+      const m3uText = await iptvRes.text();
+      const discovered = parseIptvM3uClient(m3uText);
+      for (const ch of discovered) {
+        const normUrl = ch.streamUrl.toLowerCase();
+        const normName = ch.name.toLowerCase().replace(/\s+sd|\s+hd/g, '').trim();
+        if (seenUrls.has(normUrl) || seenNames.has(normName)) continue;
+        seenUrls.add(normUrl);
+        seenNames.add(normName);
+        merged.push(ch);
+      }
+    }
+  } catch {
+    // Keep VERIFIED_TV_CHANNELS even if iptv-org fetch is offline
+  }
+
+  return merged;
 }
 
 export function subscribeToCommunityTvChannels(

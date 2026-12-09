@@ -270,6 +270,28 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '5mb' }));
 
+  // Allow cross-origin frontend deployments (e.g. custom domain with VITE_API_BASE_URL)
+  app.use('/api', (req: Request, res: Response, next) => {
+    const origin = req.headers.origin;
+    if (origin) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+    } else {
+      res.setHeader('Access-Control-Allow-Origin', '*');
+    }
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      'Content-Type, Authorization, X-Media-Filename, Range'
+    );
+    res.setHeader('Access-Control-Expose-Headers', 'Content-Range, Accept-Ranges, Content-Length');
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
   // Health check
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({ ok: true, service: 'connect-nepal-api' });

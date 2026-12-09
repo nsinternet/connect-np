@@ -44,6 +44,7 @@ import {
   subscribeToSharedWithMeLocations,
 } from '../../services/locationService';
 import { LiveLocationShare, UserProfile } from '../../types';
+import { apiUrl, isJsonResponse } from '../../utils/api';
 
 // Default initial viewport centered on Kathmandu Valley, Nepal
 const NEPAL_DEFAULT_CENTER = { lat: 27.7172, lng: 85.324 };
@@ -277,8 +278,8 @@ export const LiveLocationView: React.FC<LiveLocationViewProps> = ({
       return;
     }
     let cancelled = false;
-    fetch('/api/maps/config')
-      .then((res) => (res.ok ? res.json() : null))
+    fetch(apiUrl('/api/maps/config'))
+      .then((res) => (res.ok && isJsonResponse(res) ? res.json() : null))
       .then((data) => {
         if (cancelled) return;
         if (data && typeof data.apiKey === 'string' && data.apiKey.trim()) {
@@ -810,16 +811,39 @@ export const LiveLocationView: React.FC<LiveLocationViewProps> = ({
               {loadingKey ? (
                 <div className="w-full h-full flex flex-col items-center justify-center text-slate-300 gap-2">
                   <Compass className="w-7 h-7 animate-spin text-blue-400" />
-                  <p className="text-xs font-semibold">Initializing Google Maps...</p>
+                  <p className="text-xs font-semibold">Initializing Live Map...</p>
                 </div>
               ) : !mapsApiKey ? (
-                <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-slate-300 space-y-2">
-                  <AlertCircle className="w-8 h-8 text-amber-400" />
-                  <p className="text-sm font-bold text-white">Google Maps API Key Not Found</p>
-                  <p className="text-xs text-slate-400 max-w-sm">
-                    Restart the server or set VITE_GOOGLE_MAPS_API_KEY in your environment settings to render the live Google Map.
-                  </p>
-                </div>
+                (() => {
+                  const center = activeFocusCoords || activeMyCoords || NEPAL_DEFAULT_CENTER;
+                  const delta = 0.035;
+                  const bbox = `${(center.lng - delta).toFixed(5)},${(center.lat - delta).toFixed(5)},${(center.lng + delta).toFixed(5)},${(center.lat + delta).toFixed(5)}`;
+                  const osmEmbedUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${center.lat.toFixed(6)},${center.lng.toFixed(6)}`;
+                  return (
+                    <div className="relative w-full h-full bg-slate-900">
+                      <iframe
+                        title="Connect Nepal Live Location Map"
+                        src={osmEmbedUrl}
+                        className="w-full h-full border-0"
+                        loading="lazy"
+                      />
+                      <div className="absolute top-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/90 backdrop-blur-md text-white text-[11px] shadow-lg border border-slate-700/80">
+                        <span className="font-medium">
+                          Showing interactive OpenStreetMap view ({center.lat.toFixed(4)}, {center.lng.toFixed(4)}) · Set <code className="font-mono text-amber-300">VITE_GOOGLE_MAPS_API_KEY</code> for Google Maps
+                        </span>
+                        <a
+                          href={`https://www.google.com/maps/search/?api=1&query=${center.lat},${center.lng}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-bold text-blue-300 hover:text-blue-200 underline shrink-0"
+                        >
+                          <span>Open in Google Maps</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </div>
+                    </div>
+                  );
+                })()
               ) : (
                 <APIProvider
                   apiKey={mapsApiKey}

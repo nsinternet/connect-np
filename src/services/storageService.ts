@@ -1,5 +1,6 @@
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import { storage } from '../firebase/config';
+import { apiUrl, formatStaticBackendHint } from '../utils/api';
 
 export interface ImageCompressionOptions {
   maxWidth?: number;
@@ -238,7 +239,7 @@ function uploadBlobToAppServer(
 ): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/api/media/upload', true);
+    xhr.open('POST', apiUrl('/api/media/upload'), true);
 
     const fileName =
       file instanceof File && file.name
@@ -307,7 +308,7 @@ export async function uploadMediaFile(
   };
 
   // Videos & audio files MUST NOT be dumped as multi-MB base64 strings into Firestore (1 MB doc limit).
-  // Upload directly to the app's HTTP Range-streaming media endpoint (/api/media/upload).
+  // Upload to Express Range-streaming endpoint (/api/media/upload) or fall back to Firebase Storage.
   if (!isImage) {
     if (file.size > MAX_VIDEO_UPLOAD_BYTES) {
       throw new Error(
@@ -318,10 +319,68 @@ export async function uploadMediaFile(
     try {
       return await uploadBlobToAppServer(file, onProgress);
     } catch (serverErr) {
+      // On static-only hosts (/api returns 404/405), try Firebase Storage directly
+      if (!storageKnownUnavailable) {
+        try {
+          const storageUrl = await new Promise<string>((resolve, reject) => {
+            const storageRef = ref(storage, path);
+            const task = uploadBytesResumable(storageRef, file);
+            let settled = false;
+            let sawProgress = false;
+            const stallTimer = window.setTimeout(() => {
+              if (!settled && !sawProgress) {
+                settled = true;
+                try {
+                  task.cancel();
+                } catch {
+                  // ignore
+                }
+                reject(new Error('Storage stalled'));
+              }
+            }, options?.timeoutMs ?? 5000);
+            task.on(
+              'state_changed',
+              (snap) => {
+                if (snap.bytesTransferred > 0) sawProgress = true;
+                if (onProgress && snap.totalBytes > 0) {
+                  onProgress(Math.round((snap.bytesTransferred / snap.totalBytes) * 100));
+                }
+              },
+              (err) => {
+                window.clearTimeout(stallTimer);
+                if (!settled) {
+                  settled = true;
+                  reject(err);
+                }
+              },
+              async () => {
+                window.clearTimeout(stallTimer);
+                if (settled) return;
+                settled = true;
+                try {
+                  resolve(await getDownloadURL(task.snapshot.ref));
+                } catch (urlErr) {
+                  reject(urlErr);
+                }
+              }
+            );
+          });
+          if (onProgress) onProgress(100);
+          return storageUrl;
+        } catch {
+          storageKnownUnavailable = true;
+        }
+      }
+
       // Only allow inline Data URL fallback for very small audio/video clips (< 500 KB)
       if (file.size <= 500_000) {
         if (onProgress) onProgress(100);
         return readBlobAsDataUrl(file);
+      }
+
+      const rawMsg = serverErr instanceof Error ? serverErr.message : '';
+      if (rawMsg.includes('(404)') || rawMsg.includes('(405)')) {
+        throw new Error(formatStaticBackendHint(isVideo ? 'Video upload' : 'Audio upload'));
       }
       throw serverErr instanceof Error
         ? serverErr

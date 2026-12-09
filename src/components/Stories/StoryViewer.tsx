@@ -22,6 +22,7 @@ import { getOrCreateDirectChat, sendMessage } from '../../services/chatService';
 import { isVideoUrl } from '../../services/storageService';
 import { Story } from '../../types';
 import { PurpleTickBadge } from '../Verification/PurpleTickBadge';
+import { resolveMediaUrl } from '../../utils/api';
 
 interface StoryViewerProps {
   stories: Story[];
@@ -353,7 +354,7 @@ export const StoryViewer: React.FC<StoryViewerProps> = ({
           ) : isVideoUrl(currentStory.mediaUrl || '', currentStory.type) ? (
             <video
               key={currentStory.mediaUrl}
-              src={currentStory.mediaUrl}
+              src={resolveMediaUrl(currentStory.mediaUrl || '')}
               autoPlay
               controls
               playsInline
@@ -362,7 +363,7 @@ export const StoryViewer: React.FC<StoryViewerProps> = ({
             />
           ) : (
             <img
-              src={currentStory.mediaUrl}
+              src={resolveMediaUrl(currentStory.mediaUrl || '')}
               alt=""
               referrerPolicy="no-referrer"
               className="w-full h-full object-contain"

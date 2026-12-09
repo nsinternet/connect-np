@@ -50,10 +50,12 @@ export interface StreamAiChatOptions {
   onSources?: (sources: AiChatSource[]) => void;
 }
 
+import { apiUrl, formatStaticBackendHint, isJsonResponse } from '../utils/api';
+
 export async function fetchAiProviders(): Promise<AiProviderStatus[]> {
   try {
-    const resp = await fetch('/api/ai/providers');
-    if (!resp.ok) return [];
+    const resp = await fetch(apiUrl('/api/ai/providers'));
+    if (!resp.ok || !isJsonResponse(resp)) return [];
     const data = (await resp.json()) as { providers?: AiProviderStatus[] };
     return Array.isArray(data?.providers) ? data.providers : [];
   } catch {
@@ -68,7 +70,7 @@ export async function streamAiChatReply(options: StreamAiChatOptions): Promise<{
   meta: AiStreamMeta | null;
   latencyMs?: number;
 }> {
-  const response = await fetch('/api/ai/chat', {
+  const response = await fetch(apiUrl('/api/ai/chat'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -84,15 +86,24 @@ export async function streamAiChatReply(options: StreamAiChatOptions): Promise<{
   });
 
   if (!response.ok) {
+    if (response.status === 404 || response.status === 405) {
+      throw new Error(formatStaticBackendHint('Connect Nepal AI'));
+    }
     let errorMessage = `AI request failed (${response.status})`;
-    try {
-      const errJson = (await response.json()) as { error?: string };
-      if (errJson?.error) errorMessage = errJson.error;
-    } catch {
-      const fallbackText = await response.text().catch(() => '');
-      if (fallbackText) errorMessage = fallbackText.slice(0, 220);
+    if (isJsonResponse(response)) {
+      try {
+        const errJson = (await response.json()) as { error?: string };
+        if (errJson?.error) errorMessage = errJson.error;
+      } catch {
+        // ignore JSON parse failure
+      }
     }
     throw new Error(errorMessage);
+  }
+
+  const contentType = (response.headers.get('content-type') || '').toLowerCase();
+  if (contentType.includes('text/html') && !contentType.includes('event-stream')) {
+    throw new Error(formatStaticBackendHint('Connect Nepal AI'));
   }
 
   if (!response.body) {

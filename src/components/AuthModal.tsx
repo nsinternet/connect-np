@@ -3,7 +3,7 @@ import { AlertCircle, Loader2, CalendarDays, Coins, Video, Copy, Check, External
 import { useAuth } from '../context/AuthContext';
 import { ConnectNepalLogo, NepalFlagIcon } from './BrandLogo';
 import connectNepal2Hero from '../assets/images/connect_nepal_2_hero_1795145566319.jpg';
-import firebaseConfig from '../../firebase-applet-config.json';
+import { resolvedFirebaseConfig } from '../firebase/config';
 
 export const AuthModal: React.FC = () => {
   const { signInWithGoogle } = useAuth();
@@ -13,7 +13,7 @@ export const AuthModal: React.FC = () => {
   const [copiedDomain, setCopiedDomain] = useState(false);
   const [bgFailed, setBgFailed] = useState(false);
 
-  const authSettingsUrl = `https://console.firebase.google.com/project/${firebaseConfig.projectId}/authentication/settings`;
+  const authSettingsUrl = `https://console.firebase.google.com/project/${resolvedFirebaseConfig.projectId}/authentication/settings`;
 
   const handleCopyDomain = async () => {
     if (!unauthorizedDomain) return;

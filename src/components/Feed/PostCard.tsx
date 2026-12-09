@@ -26,6 +26,7 @@ import {
 import { isVideoUrl } from '../../services/storageService';
 import { Post, Comment } from '../../types';
 import { PurpleTickBadge } from '../Verification/PurpleTickBadge';
+import { resolveMediaUrl } from '../../utils/api';
 
 interface PostCardProps {
   post: Post;
@@ -156,11 +157,17 @@ export const PostCard: React.FC<PostCardProps> = ({
         >
           <img
             src={
-              post.authorPhotoURL ||
+              resolveMediaUrl(post.authorPhotoURL || '') ||
               `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(post.authorName)}`
             }
             alt={post.authorName}
             referrerPolicy="no-referrer"
+            onError={(e) => {
+              const fallback = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(post.authorName || 'user')}`;
+              if (e.currentTarget.src !== fallback) {
+                e.currentTarget.src = fallback;
+              }
+            }}
             className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-700 group-hover:ring-2 group-hover:ring-[#003893]/50 transition-all shrink-0"
           />
           <div className="min-w-0">
@@ -259,13 +266,18 @@ export const PostCard: React.FC<PostCardProps> = ({
 
       {/* Media Carousel */}
       {mediaList.length > 0 && (() => {
-        const currentMediaUrl = mediaList[activeMediaIndex] || mediaList[0] || '';
+        const rawMediaUrl = mediaList[activeMediaIndex] || mediaList[0] || '';
+        const currentMediaUrl = resolveMediaUrl(rawMediaUrl);
         const shouldRenderVideo =
           forceVideoFallback || isVideoUrl(currentMediaUrl, post.mediaType);
+        const definitelyImage =
+          /^data:image\//i.test(currentMediaUrl) ||
+          /\.(jpe?g|png|webp|gif|bmp|avif|svg)(\?|#|$)/i.test(currentMediaUrl) ||
+          currentMediaUrl.toLowerCase().includes('/api/media/img_');
 
         return (
           <div className="relative aspect-square sm:aspect-[4/3] bg-black overflow-hidden flex items-center justify-center">
-            {mediaLoadError ? (
+            {mediaLoadError || !currentMediaUrl ? (
               <div className="w-full h-full flex flex-col items-center justify-center text-center p-6 bg-slate-950 text-slate-300">
                 <div className="w-12 h-12 rounded-2xl bg-slate-800/90 flex items-center justify-center mb-3 text-slate-400">
                   {shouldRenderVideo ? (
@@ -278,7 +290,9 @@ export const PostCard: React.FC<PostCardProps> = ({
                   {shouldRenderVideo ? 'Video could not be played' : 'Media unavailable'}
                 </p>
                 <p className="text-xs text-slate-400 mt-1 max-w-xs">
-                  This media file may be an older unsupported upload. Re-upload as MP4 or WebM for smooth playback.
+                  {shouldRenderVideo
+                    ? 'This video may not be accessible from this domain or uses an unsupported codec.'
+                    : 'This photo could not be loaded from its source right now.'}
                 </p>
               </div>
             ) : shouldRenderVideo ? (
@@ -298,8 +312,8 @@ export const PostCard: React.FC<PostCardProps> = ({
                 alt={post.caption || `${post.authorName}'s post`}
                 referrerPolicy="no-referrer"
                 onError={() => {
-                  // If an older post saved a video without 'video' mediaType, automatically retry inside <video>
-                  if (!forceVideoFallback) {
+                  // Only try <video> fallback when URL doesn't explicitly indicate an image file
+                  if (!definitelyImage && !forceVideoFallback) {
                     setForceVideoFallback(true);
                   } else {
                     setMediaLoadError(true);

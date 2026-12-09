@@ -124,6 +124,8 @@ export const AI_IMAGE_STARTER_PROMPTS: Array<{
   },
 ];
 
+import { apiUrl, formatStaticBackendHint, isJsonResponse } from '../utils/api';
+
 export async function generateAiImage(params: {
   prompt: string;
   style: AiImageStyle;
@@ -131,7 +133,7 @@ export async function generateAiImage(params: {
   variationNote?: string;
   signal?: AbortSignal;
 }): Promise<AiGeneratedImage> {
-  const response = await fetch('/api/ai/generate-image', {
+  const response = await fetch(apiUrl('/api/ai/generate-image'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -144,14 +146,23 @@ export async function generateAiImage(params: {
   });
 
   if (!response.ok) {
+    if (response.status === 404 || response.status === 405) {
+      throw new Error(formatStaticBackendHint('AI Image Generator'));
+    }
     let errMsg = `Image generation failed (${response.status})`;
-    try {
-      const errJson = (await response.json()) as { error?: string };
-      if (errJson?.error) errMsg = errJson.error;
-    } catch {
-      // ignore parse errors
+    if (isJsonResponse(response)) {
+      try {
+        const errJson = (await response.json()) as { error?: string };
+        if (errJson?.error) errMsg = errJson.error;
+      } catch {
+        // ignore parse errors
+      }
     }
     throw new Error(errMsg);
+  }
+
+  if (!isJsonResponse(response)) {
+    throw new Error(formatStaticBackendHint('AI Image Generator'));
   }
 
   const data = (await response.json()) as {
@@ -184,21 +195,30 @@ export async function enhanceAiImagePrompt(
   prompt: string,
   style: AiImageStyle
 ): Promise<string> {
-  const response = await fetch('/api/ai/enhance-image-prompt', {
+  const response = await fetch(apiUrl('/api/ai/enhance-image-prompt'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ prompt, style }),
   });
 
   if (!response.ok) {
+    if (response.status === 404 || response.status === 405) {
+      throw new Error(formatStaticBackendHint('Prompt Enhancer'));
+    }
     let errMsg = 'Could not enhance prompt right now.';
-    try {
-      const errJson = (await response.json()) as { error?: string };
-      if (errJson?.error) errMsg = errJson.error;
-    } catch {
-      // ignore
+    if (isJsonResponse(response)) {
+      try {
+        const errJson = (await response.json()) as { error?: string };
+        if (errJson?.error) errMsg = errJson.error;
+      } catch {
+        // ignore
+      }
     }
     throw new Error(errMsg);
+  }
+
+  if (!isJsonResponse(response)) {
+    throw new Error(formatStaticBackendHint('Prompt Enhancer'));
   }
 
   const data = (await response.json()) as { enhancedPrompt?: string };

@@ -188,7 +188,7 @@ export const RadioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
 
       const initialUrl = resolvePlaybackUrl(station.streamUrl, false);
-      triedProxyFallbackRef.current = initialUrl.startsWith('/api/radio/stream');
+      triedProxyFallbackRef.current = initialUrl.includes('/api/radio/stream');
 
       setErrorMessage(null);
       setStatus('buffering');
