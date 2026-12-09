@@ -6,3 +6,8 @@ coverage/
 *.log
 .env*
 !.env.example
+.gmp_cache/
+uploads/
+releases/
+.aistudio/
+*.keystore

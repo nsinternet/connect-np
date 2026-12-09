@@ -1,0 +1,122 @@
+name: Build & Release Android APK
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Build web bundle
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || secrets.VITE_API_BASE_URL || '' }}
+          VITE_GOOGLE_MAPS_API_KEY: ${{ vars.VITE_GOOGLE_MAPS_API_KEY || secrets.VITE_GOOGLE_MAPS_API_KEY || '' }}
+        run: npm run build
+
+      - name: Sync Capacitor Android project
+        run: npx cap sync android
+
+      - name: Ensure release signing keystore
+        shell: bash
+        run: |
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > android/release.keystore
+            echo "ANDROID_KEYSTORE_PATH=${GITHUB_WORKSPACE}/android/release.keystore" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASS=${{ secrets.ANDROID_KEYSTORE_PASS }}" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=${{ secrets.ANDROID_KEY_ALIAS }}" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASS=${{ secrets.ANDROID_KEY_PASS }}" >> "$GITHUB_ENV"
+          elif [ ! -f debug.keystore ]; then
+            keytool -genkey -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Connect Nepal,O=Connect Nepal,C=NP"
+          fi
+
+      - name: Build Android APKs (Release & Debug)
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleRelease assembleDebug --no-daemon
+
+      - name: Prepare APK artifacts
+        shell: bash
+        run: |
+          mkdir -p release-apks
+          RELEASE_APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          DEBUG_APK=$(find android/app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          if [ -z "$RELEASE_APK" ]; then
+            echo "Release APK was not generated"
+            exit 1
+          fi
+          cp "$RELEASE_APK" release-apks/ConnectNepal-v2.0.0-android.apk
+          if [ -n "$DEBUG_APK" ]; then
+            cp "$DEBUG_APK" release-apks/ConnectNepal-v2.0.0-debug.apk
+          fi
+          ls -lh release-apks/
+
+      - name: Upload APK workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: connect-nepal-android-apk
+          path: release-apks/*.apk
+
+      - name: Determine release tag
+        id: release_tag
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          else
+            TAG="v2.0.0-${GITHUB_RUN_NUMBER}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release_tag.outputs.tag }}
+          name: "Connect Nepal ${{ steps.release_tag.outputs.tag }}"
+          body: |
+            Automated Android APK build for **Connect Nepal** (`np.com.connectnepal.app`).
+            - Signed Release APK: `ConnectNepal-v2.0.0-android.apk`
+            - Debug APK: `ConnectNepal-v2.0.0-debug.apk`
+            - Commit: `${{ github.sha }}`
+          files: |
+            release-apks/ConnectNepal-v2.0.0-android.apk
+            release-apks/ConnectNepal-v2.0.0-debug.apk
+          make_latest: true
