@@ -25,6 +25,8 @@ interface AuthContextType {
   currentUser: FirebaseUser | null;
   userProfile: UserProfile | null;
   loading: boolean;
+  profileSyncError: string | null;
+  retryProfileSync: () => Promise<void>;
   isAdmin: boolean;
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, pass: string) => Promise<void>;
@@ -44,6 +46,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [profileSyncError, setProfileSyncError] = useState<string | null>(null);
 
   // Holds signup fields during createUserWithEmailAndPassword so onAuthStateChanged
   // does not race and overwrite the chosen name/username/phone with random defaults.
@@ -157,8 +160,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         await setDoc(userDocRef, newProfile, { merge: true });
         setUserProfile(newProfile);
       }
+      setProfileSyncError(null);
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, `users/${user.uid}`);
+    }
+  };
+
+  const retryProfileSync = async () => {
+    if (!currentUser) return;
+    setProfileSyncError(null);
+    try {
+      await syncUserProfile(currentUser);
+    } catch (err) {
+      console.error('Retry profile sync failed:', err);
+      setProfileSyncError('Could not sync your profile right now. Please check your connection and try again.');
     }
   };
 
@@ -166,11 +181,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setCurrentUser(user);
       if (user) {
-        await syncUserProfile(user);
+        try {
+          await syncUserProfile(user);
+        } catch (err) {
+          console.error('Profile sync failed on auth state change:', err);
+          setProfileSyncError('We had trouble loading your profile from the server. Some features may be limited until you retry.');
+        } finally {
+          setLoading(false);
+        }
       } else {
         setUserProfile(null);
+        setProfileSyncError(null);
+        setLoading(false);
       }
-      setLoading(false);
     });
 
     return () => unsubscribe();
@@ -372,6 +395,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         currentUser,
         userProfile,
         loading,
+        profileSyncError,
+        retryProfileSync,
         isAdmin,
         signInWithGoogle,
         signInWithEmail,

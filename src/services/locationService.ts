@@ -196,7 +196,11 @@ export function subscribeToMyLiveLocation(
       callback(snap.data() as LiveLocationShare);
     },
     (err) => {
-      handleFirestoreError(err, OperationType.GET, `live_locations/${userId}`);
+      try {
+        handleFirestoreError(err, OperationType.GET, `live_locations/${userId}`);
+      } catch (handled) {
+        console.warn('My live location subscription diagnostic:', handled);
+      }
     }
   );
 }
@@ -227,7 +231,11 @@ export function subscribeToSharedWithMeLocations(
       callback(items);
     },
     (err) => {
-      handleFirestoreError(err, OperationType.LIST, 'live_locations');
+      try {
+        handleFirestoreError(err, OperationType.LIST, 'live_locations');
+      } catch (handled) {
+        console.warn('Shared live locations subscription diagnostic:', handled);
+      }
     }
   );
 }

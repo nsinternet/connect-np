@@ -63,8 +63,55 @@ interface LivePushToast {
   link?: string;
 }
 
+interface ErrorBoundaryState {
+  hasError: boolean;
+}
+
+class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, ErrorBoundaryState> {
+  state: ErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): ErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error) {
+    console.error('CONNECT NEPAL runtime error:', error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-[#090D16] text-white flex flex-col items-center justify-center p-6 text-center">
+          <ConnectNepalLogo size="xl" />
+          <h1 className="mt-5 text-xl font-extrabold tracking-tight">Something went wrong</h1>
+          <p className="mt-2 text-sm text-slate-400 max-w-md">
+            An unexpected screen error occurred. Reloading the app usually fixes it right away.
+          </p>
+          <div className="mt-6 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition-colors cursor-pointer"
+            >
+              Reload App
+            </button>
+            <button
+              type="button"
+              onClick={() => this.setState({ hasError: false })}
+              className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-bold transition-colors cursor-pointer"
+            >
+              Try Again
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 function MainApp() {
-  const { currentUser, userProfile, loading } = useAuth();
+  const { currentUser, userProfile, loading, profileSyncError, retryProfileSync } = useAuth();
 
   // Navigation tab: 'home' | 'chats' | 'calendar' | 'monetization' | 'explore' | 'calls' | 'profile'
   const [activeTab, setActiveTabState] = useState('home');
@@ -638,6 +685,23 @@ function MainApp() {
         }}
       />
 
+      {/* Profile Sync Warning Banner */}
+      {profileSyncError && (
+        <div
+          role="alert"
+          className="w-full bg-rose-600 text-white px-4 py-2 text-xs font-bold flex items-center justify-center gap-3 shadow-sm z-30"
+        >
+          <span>{profileSyncError}</span>
+          <button
+            type="button"
+            onClick={() => void retryProfileSync()}
+            className="px-2.5 py-1 rounded-lg bg-white text-rose-700 hover:bg-rose-50 font-extrabold transition-colors cursor-pointer"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       {/* Offline Indicator Banner */}
       {!isOnline && (
         <div
@@ -981,10 +1045,12 @@ function MainApp() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <RadioProvider>
-        <MainApp />
-      </RadioProvider>
-    </AuthProvider>
+    <AppErrorBoundary>
+      <AuthProvider>
+        <RadioProvider>
+          <MainApp />
+        </RadioProvider>
+      </AuthProvider>
+    </AppErrorBoundary>
   );
 }

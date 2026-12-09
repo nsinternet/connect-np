@@ -43,6 +43,7 @@ import {
   subscribeToMyAiChatSessions,
   updateAiChatSession,
 } from '../../services/aiChatService';
+import { isImageFile } from '../../services/storageService';
 import {
   AI_IMAGE_RATIOS,
   AI_IMAGE_STYLES,
@@ -174,7 +175,7 @@ export const AiChatView: React.FC<AiChatViewProps> = ({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
+    if (!isImageFile(file)) {
       setErrorBanner('Please select an image file (JPG, PNG, or WebP).');
       return;
     }

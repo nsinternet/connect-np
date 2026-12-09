@@ -39,7 +39,11 @@ export function subscribeToStories(
     (err) => {
       console.error('Error fetching stories:', err);
       if (onError) onError(err);
-      handleFirestoreError(err, OperationType.LIST, 'stories');
+      try {
+        handleFirestoreError(err, OperationType.LIST, 'stories');
+      } catch (handled) {
+        console.warn('Stories subscription diagnostic:', handled);
+      }
     }
   );
 }

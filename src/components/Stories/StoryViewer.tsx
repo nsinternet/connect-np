@@ -222,9 +222,13 @@ export const StoryViewer: React.FC<StoryViewerProps> = ({
   };
 
   const handleDelete = async () => {
-    if (currentStory) {
+    if (!currentStory) return;
+    try {
       await deleteStory(currentStory.id);
       handleNext();
+    } catch (err) {
+      console.error('Failed to delete story:', err);
+      setReactionFeedback('Could not delete story right now.');
     }
   };
 

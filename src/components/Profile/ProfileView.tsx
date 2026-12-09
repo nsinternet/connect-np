@@ -103,6 +103,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   // Direct profile pic & cover pic upload states
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
+  const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteAccountError, setDeleteAccountError] = useState<string | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [avatarImgFailed, setAvatarImgFailed] = useState(false);
@@ -392,12 +395,20 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   });
 
   const handleDeleteAccount = async () => {
-    if (confirm('Are you absolutely sure you want to permanently delete your account? This action cannot be reversed.')) {
-      try {
-        await deleteUserAccount();
-      } catch (err) {
-        alert('Could not delete account. You may need to re-authenticate first.');
-      }
+    setDeleteAccountError(null);
+    setDeletingAccount(true);
+    try {
+      await deleteUserAccount();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : '';
+      setDeleteAccountError(
+        msg.includes('requires-recent-login')
+          ? 'Please sign out and sign back in, then try deleting your account again.'
+          : 'Could not delete account right now. Please sign out and log back in first.'
+      );
+      setConfirmDeleteAccount(false);
+    } finally {
+      setDeletingAccount(false);
     }
   };
 
@@ -1374,17 +1385,52 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               </button>
             </div>
 
-            <div className="pt-3 border-t border-rose-100 dark:border-rose-950 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div>
-                <p className="font-bold text-xs text-rose-600">Delete Account</p>
-                <p className="text-xs text-gray-400">Permanently delete your profile and account credentials</p>
+            <div className="pt-3 border-t border-rose-100 dark:border-rose-950 space-y-3">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div>
+                  <p className="font-bold text-xs text-rose-600">Delete Account</p>
+                  <p className="text-xs text-gray-400">Permanently delete your profile and account credentials</p>
+                </div>
+                {!confirmDeleteAccount ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeleteAccountError(null);
+                      setConfirmDeleteAccount(true);
+                    }}
+                    className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" /> Delete Account
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={deletingAccount}
+                      onClick={() => setConfirmDeleteAccount(false)}
+                      className="px-3.5 py-2 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 font-bold text-xs rounded-xl transition-colors cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deletingAccount}
+                      onClick={handleDeleteAccount}
+                      className="px-4 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      {deletingAccount ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                      <span>Confirm Permanent Delete</span>
+                    </button>
+                  </div>
+                )}
               </div>
-              <button
-                onClick={handleDeleteAccount}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 transition-colors"
-              >
-                <Trash2 className="w-4 h-4" /> Delete Account
-              </button>
+
+              {deleteAccountError && (
+                <div className="flex items-center gap-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 px-3 py-2 text-xs font-medium text-rose-700 dark:text-rose-300">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{deleteAccountError}</span>
+                </div>
+              )}
             </div>
           </div>
         </div>

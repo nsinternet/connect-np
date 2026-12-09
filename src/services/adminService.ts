@@ -4,6 +4,7 @@ import {
   getDocs,
   updateDoc,
   deleteDoc,
+  deleteField,
   query,
   limit,
 } from 'firebase/firestore';
@@ -63,7 +64,7 @@ export async function toggleUserVerification(uid: string, isVerified: boolean): 
   try {
     await updateDoc(userRef, {
       isVerified: !isVerified,
-      verifiedBadgeType: !isVerified ? 'purple_tick' : null,
+      verifiedBadgeType: !isVerified ? 'purple_tick' : deleteField(),
       updatedAt: new Date().toISOString(),
     });
   } catch (err) {

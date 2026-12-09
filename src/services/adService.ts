@@ -161,7 +161,11 @@ export function subscribeToActiveAds(
       callback([...liveAds, ...PARTNER_AD_CAMPAIGNS]);
     },
     (err) => {
-      handleFirestoreError(err, OperationType.LIST, 'ad_campaigns');
+      try {
+        handleFirestoreError(err, OperationType.LIST, 'ad_campaigns');
+      } catch (handled) {
+        console.warn('Active ads diagnostic:', handled);
+      }
       callback([...PARTNER_AD_CAMPAIGNS]);
     }
   );
@@ -186,7 +190,11 @@ export function subscribeToMyAdCampaigns(
       callback(items);
     },
     (err) => {
-      handleFirestoreError(err, OperationType.LIST, 'ad_campaigns');
+      try {
+        handleFirestoreError(err, OperationType.LIST, 'ad_campaigns');
+      } catch (handled) {
+        console.warn('My ad campaigns diagnostic:', handled);
+      }
     }
   );
 }

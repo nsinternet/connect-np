@@ -127,7 +127,11 @@ export function subscribeToCreatorTransactions(
       emit();
     },
     (err) => {
-      handleFirestoreError(err, OperationType.LIST, 'creator_transactions');
+      try {
+        handleFirestoreError(err, OperationType.LIST, 'creator_transactions');
+      } catch (handled) {
+        console.warn('Creator received transactions diagnostic:', handled);
+      }
     }
   );
 
@@ -142,7 +146,11 @@ export function subscribeToCreatorTransactions(
       emit();
     },
     (err) => {
-      handleFirestoreError(err, OperationType.LIST, 'creator_transactions');
+      try {
+        handleFirestoreError(err, OperationType.LIST, 'creator_transactions');
+      } catch (handled) {
+        console.warn('Creator sent transactions diagnostic:', handled);
+      }
     }
   );
 
@@ -281,7 +289,11 @@ export function subscribeToPayoutRequests(
       callback(items);
     },
     (err) => {
-      handleFirestoreError(err, OperationType.LIST, 'payout_requests');
+      try {
+        handleFirestoreError(err, OperationType.LIST, 'payout_requests');
+      } catch (handled) {
+        console.warn('Payout requests diagnostic:', handled);
+      }
     }
   );
 }

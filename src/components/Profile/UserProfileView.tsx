@@ -90,7 +90,12 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
       },
       (err) => {
         setLoadingUser(false);
-        handleFirestoreError(err, OperationType.GET, `users/${userId}`);
+        setFeedback({ type: 'error', text: 'Could not load this profile right now. Please try again.' });
+        try {
+          handleFirestoreError(err, OperationType.GET, `users/${userId}`);
+        } catch (handled) {
+          console.warn('User profile subscription diagnostic:', handled);
+        }
       }
     );
 

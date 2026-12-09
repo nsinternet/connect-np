@@ -51,6 +51,7 @@ export const PostCard: React.FC<PostCardProps> = ({
   const [showCopied, setShowCopied] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
     setForceVideoFallback(false);
@@ -72,18 +73,36 @@ export const PostCard: React.FC<PostCardProps> = ({
 
   const handleLike = async () => {
     if (!currentUser) return;
-    await toggleLikePost(post.id, currentUser.uid, Boolean(isLiked));
+    setActionError(null);
+    try {
+      await toggleLikePost(post.id, currentUser.uid, Boolean(isLiked));
+    } catch (err) {
+      console.error('Failed to update like:', err);
+      setActionError('Could not update like right now.');
+    }
   };
 
   const handleSave = async () => {
     if (!currentUser) return;
-    await toggleSavePost(post.id, currentUser.uid, Boolean(isSaved));
+    setActionError(null);
+    try {
+      await toggleSavePost(post.id, currentUser.uid, Boolean(isSaved));
+    } catch (err) {
+      console.error('Failed to save post:', err);
+      setActionError('Could not update bookmark right now.');
+    }
   };
 
   const handleDelete = async () => {
-    await deletePost(post.id);
-    setConfirmDelete(false);
-    setShowMenu(false);
+    setActionError(null);
+    try {
+      await deletePost(post.id);
+      setConfirmDelete(false);
+      setShowMenu(false);
+    } catch (err) {
+      console.error('Failed to delete post:', err);
+      setActionError('Could not delete this post.');
+    }
   };
 
   const handleAddComment = async (e: React.FormEvent) => {
@@ -421,6 +440,11 @@ export const PostCard: React.FC<PostCardProps> = ({
               </span>
             ))}
           </div>
+        )}
+        {actionError && (
+          <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400 mt-1">
+            {actionError}
+          </p>
         )}
       </div>
 

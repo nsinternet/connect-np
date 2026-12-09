@@ -1,17 +1,34 @@
 import React, { useState } from 'react';
-import { AlertCircle, Loader2, CalendarDays, Coins, Video } from 'lucide-react';
+import { AlertCircle, Loader2, CalendarDays, Coins, Video, Copy, Check, ExternalLink } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ConnectNepalLogo, NepalFlagIcon } from './BrandLogo';
 import connectNepal2Hero from '../assets/images/connect_nepal_2_hero_1795145566319.jpg';
+import firebaseConfig from '../../firebase-applet-config.json';
 
 export const AuthModal: React.FC = () => {
   const { signInWithGoogle } = useAuth();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [unauthorizedDomain, setUnauthorizedDomain] = useState<string | null>(null);
+  const [copiedDomain, setCopiedDomain] = useState(false);
   const [bgFailed, setBgFailed] = useState(false);
+
+  const authSettingsUrl = `https://console.firebase.google.com/project/${firebaseConfig.projectId}/authentication/settings`;
+
+  const handleCopyDomain = async () => {
+    if (!unauthorizedDomain) return;
+    try {
+      await navigator.clipboard.writeText(unauthorizedDomain);
+      setCopiedDomain(true);
+      setTimeout(() => setCopiedDomain(false), 2000);
+    } catch {
+      // Clipboard may be restricted in some browsers
+    }
+  };
 
   const handleGoogleSignIn = async () => {
     setError(null);
+    setUnauthorizedDomain(null);
     setLoading(true);
     try {
       await signInWithGoogle();
@@ -20,7 +37,13 @@ export const AuthModal: React.FC = () => {
         return;
       }
       console.warn('Google sign-in notice:', err);
-      if (err?.code === 'auth/popup-blocked') {
+      if (err?.code === 'auth/unauthorized-domain') {
+        const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
+        setUnauthorizedDomain(currentHost || 'this domain');
+        setError(
+          `The domain "${currentHost || 'this domain'}" is not yet authorized for Google Sign-In in Firebase.`
+        );
+      } else if (err?.code === 'auth/popup-blocked') {
         setError('Sign-in popup was blocked by your browser. Please allow popups and try again.');
       } else if (err?.code === 'auth/network-request-failed') {
         setError('Network error. Please check your internet connection and try again.');
@@ -84,9 +107,40 @@ export const AuthModal: React.FC = () => {
 
         {/* Error feedback */}
         {error && (
-          <div className="mb-5 p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-start gap-2.5">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-500" />
-            <span className="leading-relaxed">{error}</span>
+          <div className="mb-5 p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs space-y-2.5">
+            <div className="flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-500" />
+              <span className="leading-relaxed">{error}</span>
+            </div>
+            {unauthorizedDomain && (
+              <div className="pl-6 space-y-2 text-[11px] text-rose-800 dark:text-rose-200">
+                <p className="leading-relaxed">
+                  Add this domain in Firebase Console → <strong>Authentication → Settings → Authorized domains</strong>:
+                </p>
+                <div className="flex items-center gap-2">
+                  <code className="flex-1 px-2.5 py-1.5 rounded-lg bg-white/80 dark:bg-slate-900/80 border border-rose-200 dark:border-rose-800 font-mono text-[11px] text-slate-900 dark:text-slate-100 truncate">
+                    {unauthorizedDomain}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={handleCopyDomain}
+                    className="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
+                  >
+                    {copiedDomain ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedDomain ? 'Copied' : 'Copy'}</span>
+                  </button>
+                </div>
+                <a
+                  href={authSettingsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 font-bold text-[#003893] dark:text-blue-400 hover:underline pt-0.5"
+                >
+                  <span>Open Firebase Authorized Domains</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            )}
           </div>
         )}
 

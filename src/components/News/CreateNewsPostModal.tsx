@@ -16,6 +16,7 @@ import {
   createNewsPost,
 } from '../../services/newsService';
 import { NewsPost } from '../../types';
+import { isImageFile } from '../../services/storageService';
 
 interface CreateNewsPostModalProps {
   isOpen: boolean;
@@ -108,7 +109,7 @@ export const CreateNewsPostModal: React.FC<CreateNewsPostModalProps> = ({
   const handlePhotoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
+    if (!isImageFile(file)) {
       setError('Please choose an image file (JPG, PNG, or WebP).');
       return;
     }

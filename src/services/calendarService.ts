@@ -29,7 +29,11 @@ export function subscribeToPersonalCalendarEvents(
       callback(items);
     },
     (err) => {
-      handleFirestoreError(err, OperationType.LIST, 'calendar_events');
+      try {
+        handleFirestoreError(err, OperationType.LIST, 'calendar_events');
+      } catch (handled) {
+        console.warn('Calendar events diagnostic:', handled);
+      }
     }
   );
 }

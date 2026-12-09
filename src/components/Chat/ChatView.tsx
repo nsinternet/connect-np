@@ -54,7 +54,12 @@ import {
   toggleArchiveChat,
   getOrCreateDirectChat,
 } from '../../services/chatService';
-import { uploadMediaFile } from '../../services/storageService';
+import {
+  uploadMediaFile,
+  isImageFile,
+  isVideoFile,
+  isVideoUrl,
+} from '../../services/storageService';
 import { soundManager } from '../../utils/sound';
 import { Chat, Message, UserProfile } from '../../types';
 import { NewGroupModal } from './NewGroupModal';
@@ -132,6 +137,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
   // Media upload state
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [chatError, setChatError] = useState<string | null>(null);
 
   // Audio Voice Note state
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
@@ -629,11 +635,12 @@ export const ChatView: React.FC<ChatViewProps> = ({
     const file = e.target.files?.[0];
     if (!file || !activeChatId || !currentUser || !userProfile) return;
 
+    setChatError(null);
     setUploadingMedia(true);
     setUploadProgress(0);
 
-    const isImage = file.type.startsWith('image/');
-    const isVideo = file.type.startsWith('video/');
+    const isImage = isImageFile(file);
+    const isVideo = isVideoFile(file);
     const isAudio = file.type.startsWith('audio/');
     const type = isImage ? 'image' : isVideo ? 'video' : isAudio ? 'audio' : 'file';
 
@@ -656,6 +663,11 @@ export const ChatView: React.FC<ChatViewProps> = ({
       });
     } catch (err) {
       console.error('Failed to upload attachment:', err);
+      setChatError(
+        err instanceof Error
+          ? err.message
+          : 'Could not send attachment. Please check the file size and try again.'
+      );
     } finally {
       setUploadingMedia(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -1790,11 +1802,16 @@ export const ChatView: React.FC<ChatViewProps> = ({
                                     type="button"
                                     onClick={async () => {
                                       if (!currentUser) return;
-                                      const directId = await getOrCreateDirectChat(
-                                        currentUser.uid,
-                                        member.uid
-                                      );
-                                      setActiveChatId(directId);
+                                      try {
+                                        const directId = await getOrCreateDirectChat(
+                                          currentUser.uid,
+                                          member.uid
+                                        );
+                                        setActiveChatId(directId);
+                                      } catch (err) {
+                                        console.error('Could not open direct message:', err);
+                                        setChatError('Could not open direct chat right now.');
+                                      }
                                     }}
                                     className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg text-gray-500 hover:text-indigo-600 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
                                     title={`Direct message ${member.fullName || member.username}`}
@@ -2017,13 +2034,14 @@ export const ChatView: React.FC<ChatViewProps> = ({
                           <img
                             src={msg.mediaUrl}
                             alt="Attachment"
+                            referrerPolicy="no-referrer"
                             className="max-h-72 w-full object-cover hover:scale-102 transition-transform cursor-pointer"
                             onClick={() => setLightboxImageUrl(msg.mediaUrl || null)}
                           />
                         </div>
                       )}
 
-                      {msg.type === 'video' && msg.mediaUrl && (
+                      {(msg.type === 'video' || (msg.type === 'file' && isVideoUrl(msg.mediaUrl || '', msg.type))) && msg.mediaUrl && (
                         <div className="rounded-2xl overflow-hidden mb-1.5 border border-black/10 bg-black">
                           <video
                             src={msg.mediaUrl}
@@ -2045,7 +2063,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                         </div>
                       )}
 
-                      {msg.type === 'file' && msg.mediaUrl && (
+                      {msg.type === 'file' && msg.mediaUrl && !isVideoUrl(msg.mediaUrl, msg.type) && (
                         <a
                           href={msg.mediaUrl}
                           target="_blank"
@@ -2776,6 +2794,24 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   setInputText('');
                 }}
                 className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 ml-2"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {/* Chat Upload / Action Error Banner */}
+          {chatError && (
+            <div className="px-4 py-2 bg-rose-50 dark:bg-rose-950/60 border-t border-rose-200 dark:border-rose-800 flex items-center justify-between gap-2 text-xs text-rose-700 dark:text-rose-300">
+              <div className="flex items-center gap-2 min-w-0">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span className="truncate">{chatError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setChatError(null)}
+                className="text-rose-500 hover:text-rose-700 dark:hover:text-rose-200 shrink-0 cursor-pointer"
+                aria-label="Dismiss chat error"
               >
                 <X className="w-4 h-4" />
               </button>

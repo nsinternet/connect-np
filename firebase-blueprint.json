@@ -134,6 +134,9 @@
         "likedBy": { "type": "array" },
         "commentsCount": { "type": "number" },
         "savedBy": { "type": "array" },
+        "isBoosted": { "type": "boolean" },
+        "boostBudgetNPR": { "type": "number" },
+        "boostedUntil": { "type": "string", "maxLength": 40 },
         "createdAt": { "type": "string", "maxLength": 40 },
         "updatedAt": { "type": "string", "maxLength": 40 }
       },

@@ -35,7 +35,11 @@ export function subscribeToPosts(
     (err) => {
       console.error('Error fetching posts:', err);
       if (onError) onError(err);
-      handleFirestoreError(err, OperationType.LIST, 'posts');
+      try {
+        handleFirestoreError(err, OperationType.LIST, 'posts');
+      } catch (handled) {
+        console.warn('Posts subscription diagnostic:', handled);
+      }
     }
   );
 }
@@ -146,7 +150,11 @@ export function subscribeToPostComments(
     },
     (err) => {
       console.error('Error fetching comments:', err);
-      handleFirestoreError(err, OperationType.LIST, `posts/${postId}/comments`);
+      try {
+        handleFirestoreError(err, OperationType.LIST, `posts/${postId}/comments`);
+      } catch (handled) {
+        console.warn('Comments subscription diagnostic:', handled);
+      }
     }
   );
 }

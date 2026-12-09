@@ -72,7 +72,11 @@ export function subscribeToUserChats(
     (err) => {
       console.error('Error fetching chats:', err);
       if (onError) onError(err);
-      handleFirestoreError(err, OperationType.LIST, 'chats');
+      try {
+        handleFirestoreError(err, OperationType.LIST, 'chats');
+      } catch (handled) {
+        console.warn('Chats subscription diagnostic:', handled);
+      }
     }
   );
 }
@@ -101,7 +105,11 @@ export function subscribeToMessages(
     (err) => {
       console.error('Error fetching messages for chat:', chatId, err);
       if (onError) onError(err);
-      handleFirestoreError(err, OperationType.LIST, `chats/${chatId}/messages`);
+      try {
+        handleFirestoreError(err, OperationType.LIST, `chats/${chatId}/messages`);
+      } catch (handled) {
+        console.warn('Messages subscription diagnostic:', handled);
+      }
     }
   );
 }

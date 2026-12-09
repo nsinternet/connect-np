@@ -76,12 +76,25 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
   }
 }
 
+const MAX_STORED_PHOTO_LENGTH = 4200;
+
+function safePhotoUrl(url?: string): string {
+  if (!url || typeof url !== 'string') return '';
+  return url.length <= MAX_STORED_PHOTO_LENGTH ? url : '';
+}
+
+function safeStr(value: string | undefined, maxLen: number): string {
+  if (!value || typeof value !== 'string') return '';
+  return value.trim().slice(0, maxLen);
+}
+
 // Follow / Unfollow a user
 export async function toggleFollowUser(
   currentUserId: string,
   targetUserId: string,
   isFollowing: boolean
 ): Promise<void> {
+  if (!currentUserId || !targetUserId || currentUserId === targetUserId) return;
   const currentUserRef = doc(db, 'users', currentUserId);
   const targetUserRef = doc(db, 'users', targetUserId);
 
@@ -95,23 +108,31 @@ export async function toggleFollowUser(
       followingCount: increment(isFollowing ? -1 : 1),
     });
 
-    // If following, trigger notification
+    // If following, trigger notification (non-fatal)
     if (!isFollowing) {
-      const currentSnap = await getDoc(currentUserRef);
-      const curData = currentSnap.data() as UserProfile;
-      await setDoc(doc(collection(db, 'notifications')), {
-        id: doc(collection(db, 'notifications')).id,
-        userId: targetUserId,
-        senderId: currentUserId,
-        senderName: curData.fullName || curData.username,
-        senderPhotoURL: curData.photoURL || '',
-        type: 'follower',
-        title: 'New Follower',
-        body: `${curData.fullName || curData.username} started following you.`,
-        link: `/profile/${currentUserId}`,
-        isRead: false,
-        createdAt: new Date().toISOString(),
-      });
+      try {
+        const currentSnap = await getDoc(currentUserRef);
+        if (currentSnap.exists()) {
+          const curData = currentSnap.data() as UserProfile;
+          const notifRef = doc(collection(db, 'notifications'));
+          const senderName = safeStr(curData.fullName || curData.username || 'Member', 100);
+          await setDoc(notifRef, {
+            id: notifRef.id,
+            userId: targetUserId,
+            senderId: currentUserId,
+            senderName,
+            senderPhotoURL: safePhotoUrl(curData.photoURL),
+            type: 'follower',
+            title: 'New Follower',
+            body: `${senderName} started following you.`.slice(0, 480),
+            link: `/profile/${currentUserId}`,
+            isRead: false,
+            createdAt: new Date().toISOString(),
+          });
+        }
+      } catch (notifErr) {
+        console.warn('Follow notification skipped:', notifErr);
+      }
     }
   } catch (err) {
     console.error('Toggle follow error:', err);
@@ -142,12 +163,14 @@ export async function sendFriendRequest(
 ): Promise<string> {
   const reqId = doc(collection(db, 'friend_requests')).id;
   const now = new Date().toISOString();
+  const senderName = safeStr(currentUser.fullName || currentUser.username || 'Member', 100);
+  const safePhoto = safePhotoUrl(currentUser.photoURL);
 
   const newRequest: FriendRequest = {
     id: reqId,
     fromUserId: currentUser.uid,
-    fromUserName: currentUser.fullName || currentUser.username,
-    fromUserPhoto: currentUser.photoURL || '',
+    fromUserName: senderName,
+    fromUserPhoto: safePhoto,
     toUserId: targetUserId,
     status: 'pending',
     createdAt: now,
@@ -157,20 +180,25 @@ export async function sendFriendRequest(
   try {
     await setDoc(doc(db, 'friend_requests', reqId), newRequest);
 
-    // Notify receiver
-    await setDoc(doc(collection(db, 'notifications')), {
-      id: doc(collection(db, 'notifications')).id,
-      userId: targetUserId,
-      senderId: currentUser.uid,
-      senderName: currentUser.fullName || currentUser.username,
-      senderPhotoURL: currentUser.photoURL || '',
-      type: 'friend_request',
-      title: 'Friend Request',
-      body: `${currentUser.fullName || currentUser.username} sent you a connection request.`,
-      link: '/friends',
-      isRead: false,
-      createdAt: now,
-    });
+    // Notify receiver (non-fatal)
+    try {
+      const notifRef = doc(collection(db, 'notifications'));
+      await setDoc(notifRef, {
+        id: notifRef.id,
+        userId: targetUserId,
+        senderId: currentUser.uid,
+        senderName,
+        senderPhotoURL: safePhoto,
+        type: 'friend_request',
+        title: 'Friend Request',
+        body: `${senderName} sent you a connection request.`.slice(0, 480),
+        link: '/friends',
+        isRead: false,
+        createdAt: now,
+      });
+    } catch (notifErr) {
+      console.warn('Friend request notification skipped:', notifErr);
+    }
 
     return reqId;
   } catch (err) {

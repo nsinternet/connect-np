@@ -2657,6 +2657,21 @@ async function startServer() {
     res.setHeader('Accept-Ranges', 'bytes');
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
 
+    const pipeMediaStream = (stream: fs.ReadStream) => {
+      res.on('close', () => {
+        if (!stream.destroyed) stream.destroy();
+      });
+      stream.on('error', () => {
+        if (!stream.destroyed) stream.destroy();
+        if (!res.headersSent) {
+          res.status(500).json({ error: 'Could not read media file.' });
+        } else if (!res.writableEnded) {
+          res.end();
+        }
+      });
+      stream.pipe(res);
+    };
+
     const rangeHeader = req.headers.range;
     if (rangeHeader) {
       const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
@@ -2675,13 +2690,13 @@ async function startServer() {
       res.status(206);
       res.setHeader('Content-Range', `bytes ${start}-${end}/${totalSize}`);
       res.setHeader('Content-Length', String(chunkSize));
-      fs.createReadStream(filePath, { start, end }).pipe(res);
+      pipeMediaStream(fs.createReadStream(filePath, { start, end }));
       return;
     }
 
     res.status(200);
     res.setHeader('Content-Length', String(totalSize));
-    fs.createReadStream(filePath).pipe(res);
+    pipeMediaStream(fs.createReadStream(filePath));
   });
 
   const httpServer = http.createServer(app);

@@ -41,6 +41,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({ onClos
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const loadData = async () => {
     setLoading(true);
@@ -65,28 +66,46 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({ onClos
   }, []);
 
   const handleToggleVerify = async (user: UserProfile) => {
-    await toggleUserVerification(user.uid, Boolean(user.isVerified));
-    setUsers((prev) =>
-      prev.map((u) => (u.uid === user.uid ? { ...u, isVerified: !u.isVerified } : u))
-    );
+    setActionError(null);
+    try {
+      await toggleUserVerification(user.uid, Boolean(user.isVerified));
+      setUsers((prev) =>
+        prev.map((u) => (u.uid === user.uid ? { ...u, isVerified: !u.isVerified } : u))
+      );
+    } catch (err) {
+      console.error('Failed to toggle verification:', err);
+      setActionError('Could not update verification status. Please try again.');
+    }
   };
 
   const handleToggleAdmin = async (user: UserProfile) => {
+    setActionError(null);
     const newRole = user.role === 'admin' ? 'user' : 'admin';
-    await toggleUserAdminRole(user.uid, user.role || 'user');
-    setUsers((prev) =>
-      prev.map((u) => (u.uid === user.uid ? { ...u, role: newRole } : u))
-    );
+    try {
+      await toggleUserAdminRole(user.uid, user.role || 'user');
+      setUsers((prev) =>
+        prev.map((u) => (u.uid === user.uid ? { ...u, role: newRole } : u))
+      );
+    } catch (err) {
+      console.error('Failed to toggle admin role:', err);
+      setActionError('Could not update user role. Please try again.');
+    }
   };
 
   const handleReportAction = async (report: Report, action: 'resolved' | 'dismissed') => {
-    await updateReportStatus(report.id, action);
-    if (action === 'resolved' && report.targetType === 'post') {
-      await removeReportedPost(report.targetId);
+    setActionError(null);
+    try {
+      await updateReportStatus(report.id, action);
+      if (action === 'resolved' && report.targetType === 'post') {
+        await removeReportedPost(report.targetId);
+      }
+      setReports((prev) =>
+        prev.map((r) => (r.id === report.id ? { ...r, status: action } : r))
+      );
+    } catch (err) {
+      console.error('Failed to update report status:', err);
+      setActionError('Could not process report action. Please try again.');
     }
-    setReports((prev) =>
-      prev.map((r) => (r.id === report.id ? { ...r, status: action } : r))
-    );
   };
 
   return (
@@ -154,6 +173,20 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({ onClos
             Moderation Reports ({reports.length})
           </button>
         </div>
+
+        {actionError && (
+          <div className="mb-3 px-3.5 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 flex items-center justify-between gap-2 text-xs text-rose-700 dark:text-rose-300">
+            <span>{actionError}</span>
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              className="text-rose-500 hover:text-rose-700 dark:hover:text-rose-200 cursor-pointer"
+              aria-label="Dismiss error"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
 
         {/* Tab content area */}
         <div className="flex-1 overflow-y-auto">

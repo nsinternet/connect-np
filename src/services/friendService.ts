@@ -128,7 +128,11 @@ export function subscribeToFriendRequests(
       emit();
     },
     (err) => {
-      handleFirestoreError(err, OperationType.LIST, 'friend_requests');
+      try {
+        handleFirestoreError(err, OperationType.LIST, 'friend_requests');
+      } catch (handled) {
+        console.warn('Sent friend requests diagnostic:', handled);
+      }
     }
   );
 
@@ -143,7 +147,11 @@ export function subscribeToFriendRequests(
       emit();
     },
     (err) => {
-      handleFirestoreError(err, OperationType.LIST, 'friend_requests');
+      try {
+        handleFirestoreError(err, OperationType.LIST, 'friend_requests');
+      } catch (handled) {
+        console.warn('Received friend requests diagnostic:', handled);
+      }
     }
   );
 

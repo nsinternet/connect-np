@@ -65,20 +65,31 @@ service cloud.firestore {
                     incoming().keys().hasAll(['uid', 'fullName', 'username', 'email', 'createdAt']);
       allow update: if isSignedIn() &&
                     isValidId(userId) &&
-                    (isOwner(userId) || isAdmin()) &&
-                    isValidUser(incoming()) &&
-                    incoming().uid == existing().uid &&
-                    incoming().createdAt == existing().createdAt &&
-                    (isAdmin() || incoming().diff(existing()).affectedKeys().hasOnly([
-                      'fullName', 'username', 'bio', 'location', 'phoneNumber',
-                      'photoURL', 'coverURL', 'status', 'lastSeen', 'followersCount',
-                      'followingCount', 'blockedUserIds', 'updatedAt',
-                      'isVerified', 'verifiedBadgeType', 'badgeTier',
-                      'badgePurchasedAt', 'badgeExpiresAt', 'verificationPaymentMethod',
-                      'verificationTxnId', 'fcmToken', 'fcmTokens', 'notificationSettings',
-                      'monetizationEnabled', 'adsEnabled', 'monetizationTier', 'payoutMethod',
-                      'payoutAccount', 'payoutAccountName', 'newsTopics', 'newsCity'
-                    ]));
+                    (
+                      (
+                        (isOwner(userId) || isAdmin()) &&
+                        isValidUser(incoming()) &&
+                        incoming().uid == existing().uid &&
+                        incoming().createdAt == existing().createdAt &&
+                        (isAdmin() || incoming().diff(existing()).affectedKeys().hasOnly([
+                          'fullName', 'username', 'bio', 'location', 'phoneNumber',
+                          'photoURL', 'coverURL', 'status', 'lastSeen', 'followersCount',
+                          'followingCount', 'blockedUserIds', 'updatedAt',
+                          'isVerified', 'verifiedBadgeType', 'badgeTier',
+                          'badgePurchasedAt', 'badgeExpiresAt', 'verificationPaymentMethod',
+                          'verificationTxnId', 'fcmToken', 'fcmTokens', 'notificationSettings',
+                          'monetizationEnabled', 'adsEnabled', 'monetizationTier', 'payoutMethod',
+                          'payoutAccount', 'payoutAccountName', 'newsTopics', 'newsCity'
+                        ]))
+                      ) ||
+                      (
+                        incoming().diff(existing()).affectedKeys().hasOnly(['followersCount']) &&
+                        incoming().followersCount is number &&
+                        incoming().followersCount >= 0 &&
+                        incoming().followersCount <= existing().followersCount + 1 &&
+                        incoming().followersCount >= existing().followersCount - 1
+                      )
+                    );
       allow delete: if isAdmin() || isOwner(userId);
     }
 

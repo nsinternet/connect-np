@@ -1,7 +1,5 @@
-const CACHE_NAME = 'connect-nepal-v2';
+const CACHE_NAME = 'connect-nepal-v3';
 const STATIC_ASSETS = [
-  '/',
-  '/index.html',
   '/manifest.json',
   '/icon-192.svg',
   '/icon-512.svg',
@@ -30,29 +28,62 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Pass through non-GET and Firestore/Firebase requests directly
+  if (event.request.method !== 'GET') return;
+
+  let reqUrl;
+  try {
+    reqUrl = new URL(event.request.url);
+  } catch {
+    return;
+  }
+
+  // Only handle same-origin requests; let Firebase, CDNs, maps, and external streams go direct
+  if (reqUrl.origin !== self.location.origin) {
+    return;
+  }
+
+  // Never cache API endpoints, media Range streams, or Vite dev/source modules
   if (
-    event.request.method !== 'GET' ||
-    event.request.url.includes('firestore.googleapis.com') ||
-    event.request.url.includes('identitytoolkit.googleapis.com') ||
-    event.request.url.includes('firebasestorage.app') ||
-    event.request.url.includes('fcm.googleapis.com') ||
-    event.request.url.includes('firebaseinstallations.googleapis.com')
+    reqUrl.pathname.startsWith('/api/') ||
+    reqUrl.pathname.startsWith('/@') ||
+    reqUrl.pathname.startsWith('/src/') ||
+    reqUrl.pathname.startsWith('/node_modules/') ||
+    reqUrl.searchParams.has('t') ||
+    reqUrl.searchParams.has('v')
   ) {
     return;
   }
 
+  // Network-first for HTML page navigations so updates load immediately
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request)
+        .then((networkResp) => {
+          if (networkResp && networkResp.ok) {
+            const copy = networkResp.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy)).catch(() => {});
+          }
+          return networkResp;
+        })
+        .catch(() => caches.match('/index.html'))
+    );
+    return;
+  }
+
+  // Stale-while-revalidate for static local assets (icons, manifest, built assets)
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        return cachedResponse;
-      }
-      return fetch(event.request).catch(() => {
-        // Fallback for navigation requests
-        if (event.request.mode === 'navigate') {
-          return caches.match('/index.html');
-        }
-      });
+      const fetchPromise = fetch(event.request)
+        .then((networkResp) => {
+          if (networkResp && networkResp.ok && networkResp.type === 'basic') {
+            const copy = networkResp.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+          }
+          return networkResp;
+        })
+        .catch(() => cachedResponse);
+
+      return cachedResponse || fetchPromise;
     })
   );
 });
