@@ -1,184 +1,143 @@
-/**
- * Copyright 2018 Google Inc. All Rights Reserved.
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *     http://www.apache.org/licenses/LICENSE-2.0
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
+const CACHE_NAME = 'connect-nepal-v3';
+const STATIC_ASSETS = [
+  '/manifest.json',
+  '/icon-192.svg',
+  '/icon-512.svg',
+];
 
-// If the loader is already loaded, just stop.
-if (!self.define) {
-  let registry = {};
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => {
+      return cache.addAll(STATIC_ASSETS).catch((err) => {
+        console.warn('Pre-cache error (non-fatal):', err);
+      });
+    })
+  );
+  self.skipWaiting();
+});
 
-  // Used for `eval` and `importScripts` where we can't get script URL by other means.
-  // In both cases, it's safe to use a global var because those functions are synchronous.
-  let nextDefineUri;
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) => {
+      return Promise.all(
+        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+      );
+    })
+  );
+  self.clients.claim();
+});
 
-  const singleRequire = (uri, parentUri) => {
-    uri = new URL(uri + ".js", parentUri).href;
-    return registry[uri] || (
-      
-        new Promise(resolve => {
-          if ("document" in self) {
-            const script = document.createElement("script");
-            script.src = uri;
-            script.onload = resolve;
-            document.head.appendChild(script);
-          } else {
-            nextDefineUri = uri;
-            importScripts(uri);
-            resolve();
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+
+  let reqUrl;
+  try {
+    reqUrl = new URL(event.request.url);
+  } catch {
+    return;
+  }
+
+  // Only handle same-origin requests; let Firebase, CDNs, maps, and external streams go direct
+  if (reqUrl.origin !== self.location.origin) {
+    return;
+  }
+
+  // Never cache API endpoints, media Range streams, or Vite dev/source modules
+  if (
+    reqUrl.pathname.startsWith('/api/') ||
+    reqUrl.pathname.startsWith('/@') ||
+    reqUrl.pathname.startsWith('/src/') ||
+    reqUrl.pathname.startsWith('/node_modules/') ||
+    reqUrl.searchParams.has('t') ||
+    reqUrl.searchParams.has('v')
+  ) {
+    return;
+  }
+
+  // Network-first for HTML page navigations so updates load immediately
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request)
+        .then((networkResp) => {
+          if (networkResp && networkResp.ok) {
+            const copy = networkResp.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy)).catch(() => {});
           }
+          return networkResp;
         })
-      
-      .then(() => {
-        let promise = registry[uri];
-        if (!promise) {
-          throw new Error(`Module ${uri} didn’t register its module`);
-        }
-        return promise;
+        .catch(() => caches.match('/index.html'))
+    );
+    return;
+  }
+
+  // Stale-while-revalidate for static local assets (icons, manifest, built assets)
+  event.respondWith(
+    caches.match(event.request).then((cachedResponse) => {
+      const fetchPromise = fetch(event.request)
+        .then((networkResp) => {
+          if (networkResp && networkResp.ok && networkResp.type === 'basic') {
+            const copy = networkResp.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+          }
+          return networkResp;
+        })
+        .catch(() => cachedResponse);
+
+      return cachedResponse || fetchPromise;
+    })
+  );
+});
+
+// Handle generic Web Push events routed to the main SW
+self.addEventListener('push', (event) => {
+  if (!event.data) return;
+  try {
+    const payload = event.data.json();
+    const title = payload.notification?.title || payload.title || 'CONNECT NEPAL';
+    const body = payload.notification?.body || payload.body || 'New activity on CONNECT NEPAL';
+    const data = payload.data || {};
+    const isCall = data.type === 'call';
+
+    event.waitUntil(
+      self.registration.showNotification(title, {
+        body,
+        icon: payload.notification?.icon || '/icon-192.svg',
+        badge: '/icon-192.svg',
+        tag: data.tag || `connect-nepal-${Date.now()}`,
+        renotify: true,
+        requireInteraction: isCall,
+        vibrate: isCall ? [300, 150, 300, 150, 300] : [120, 60, 120],
+        data,
       })
     );
-  };
+  } catch (err) {
+    console.warn('Push payload parse error:', err);
+  }
+});
 
-  self.define = (depsNames, factory) => {
-    const uri = nextDefineUri || ("document" in self ? document.currentScript.src : "") || location.href;
-    if (registry[uri]) {
-      // Module is already loading or loaded.
-      return;
-    }
-    let exports = {};
-    const require = depUri => singleRequire(depUri, uri);
-    const specialDeps = {
-      module: { uri },
-      exports,
-      require
-    };
-    registry[uri] = Promise.all(depsNames.map(
-      depName => specialDeps[depName] || require(depName)
-    )).then(deps => {
-      factory(...deps);
-      return exports;
-    });
-  };
-}
-define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
+// Focus app and route user to chat/call when tapping notification
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  if (event.action === 'dismiss') return;
 
-  self.skipWaiting();
-  workbox.clientsClaim();
-  /**
-   * The precacheAndRoute() method efficiently caches and responds to
-   * requests for URLs in the manifest.
-   * See https://goo.gl/S9QRab
-   */
-  workbox.precacheAndRoute([{
-    "url": "registerSW.js",
-    "revision": "1872c500de691dce40960bb85481de07"
-  }, {
-    "url": "pwa-maskable-512x512.png",
-    "revision": "5276762230bf4fac516c6104089fb9a4"
-  }, {
-    "url": "pwa-512x512.png",
-    "revision": "fa1f453c86f1d470f1f127b04271d033"
-  }, {
-    "url": "pwa-192x192.png",
-    "revision": "8770968f3fd0f77c7041e2b9c1395bc2"
-  }, {
-    "url": "index.html",
-    "revision": "1373acb7f6b514040d1107ba8c3ac950"
-  }, {
-    "url": "icon-maskable-512.svg",
-    "revision": "4faa6c7ed5c3ce764426c77d2a6c892b"
-  }, {
-    "url": "icon-512.svg",
-    "revision": "8ca17067e2f591f375d030df89f6c6e5"
-  }, {
-    "url": "icon-192.svg",
-    "revision": "68b96315fc0fd7be32780162739d00fe"
-  }, {
-    "url": "firebase-messaging-sw.js",
-    "revision": "f5f195013f9a52e163fe054aaa262513"
-  }, {
-    "url": "apple-touch-icon.png",
-    "revision": "4a1f38dd5ca51d3f3c343dbb48ba02f2"
-  }, {
-    "url": "assets/index-DE6xEKLK.js",
-    "revision": null
-  }, {
-    "url": "assets/index-CEseHaGS.css",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/image_c6169268.png",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/image_9a3e1fff.png",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/image_7a37512c.png",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/image_770da471.png",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/image_70a665f7.png",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/image_6aa83ec0.png",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/image_4551ab9f.png",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/image_18b8ed8e.png",
-    "revision": null
-  }, {
-    "url": "apple-touch-icon.png",
-    "revision": "4a1f38dd5ca51d3f3c343dbb48ba02f2"
-  }, {
-    "url": "icon-192.svg",
-    "revision": "68b96315fc0fd7be32780162739d00fe"
-  }, {
-    "url": "icon-512.svg",
-    "revision": "8ca17067e2f591f375d030df89f6c6e5"
-  }, {
-    "url": "pwa-192x192.png",
-    "revision": "8770968f3fd0f77c7041e2b9c1395bc2"
-  }, {
-    "url": "pwa-512x512.png",
-    "revision": "fa1f453c86f1d470f1f127b04271d033"
-  }, {
-    "url": "pwa-maskable-512x512.png",
-    "revision": "5276762230bf4fac516c6104089fb9a4"
-  }, {
-    "url": "manifest.webmanifest",
-    "revision": "907ce73f4d92cbfb491e26d8e719f9f2"
-  }], {});
-  workbox.cleanupOutdatedCaches();
-  workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("index.html"), {
-    denylist: [/^\/api\//, /^\/ads\.txt$/]
-  }));
-  workbox.registerRoute(/^https:\/\/fonts\.googleapis\.com\/.*/i, new workbox.CacheFirst({
-    "cacheName": "google-fonts-cache",
-    plugins: [new workbox.ExpirationPlugin({
-      maxEntries: 10,
-      maxAgeSeconds: 31536000
-    }), new workbox.CacheableResponsePlugin({
-      statuses: [0, 200]
-    })]
-  }), 'GET');
-  workbox.registerRoute(/^https:\/\/fonts\.gstatic\.com\/.*/i, new workbox.CacheFirst({
-    "cacheName": "gstatic-fonts-cache",
-    plugins: [new workbox.ExpirationPlugin({
-      maxEntries: 10,
-      maxAgeSeconds: 31536000
-    }), new workbox.CacheableResponsePlugin({
-      statuses: [0, 200]
-    })]
-  }), 'GET');
+  const data = event.notification.data || {};
+  const targetUrl = data.url || '/';
 
-}));
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          client.focus();
+          client.postMessage({
+            type: 'FCM_NOTIFICATION_CLICK',
+            payload: data,
+          });
+          return;
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+    })
+  );
+});
