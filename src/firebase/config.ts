@@ -1,5 +1,12 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import {
+  getAuth,
+  initializeAuth,
+  indexedDBLocalPersistence,
+  browserLocalPersistence,
+  browserPopupRedirectResolver,
+  type Auth,
+} from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import defaultFirebaseConfig from '../../firebase-applet-config.json';
@@ -35,9 +42,25 @@ export const resolvedFirebaseConfig = resolveFirebaseConfig();
 // Initialize Firebase
 export const app = !getApps().length ? initializeApp(resolvedFirebaseConfig) : getApp();
 
+// Initialize Auth with IndexedDB/Local persistence so sign-in survives partitioned or cleared sessionStorage
+let resolvedAuth: Auth;
+if (typeof window !== 'undefined') {
+  try {
+    resolvedAuth = initializeAuth(app, {
+      persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+      popupRedirectResolver: browserPopupRedirectResolver,
+    });
+  } catch {
+    // Already initialized (e.g. during hot reload)
+    resolvedAuth = getAuth(app);
+  }
+} else {
+  resolvedAuth = getAuth(app);
+}
+
 // CRITICAL: Initialize Firestore with custom databaseId from configuration
 export const db = getFirestore(app, resolvedFirebaseConfig.firestoreDatabaseId);
-export const auth = getAuth(app);
+export const auth = resolvedAuth;
 export const storage = getStorage(app);
 
 // Connection test as required by Firebase integration guidelines

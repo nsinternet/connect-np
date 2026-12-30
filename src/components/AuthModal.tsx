@@ -6,14 +6,22 @@ import connectNepal2Hero from '../assets/images/connect_nepal_2_hero_17951455663
 import { resolvedFirebaseConfig } from '../firebase/config';
 
 export const AuthModal: React.FC = () => {
-  const { signInWithGoogle } = useAuth();
+  const { signInWithGoogle, authError, clearAuthError } = useAuth();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [unauthorizedDomain, setUnauthorizedDomain] = useState<string | null>(null);
   const [copiedDomain, setCopiedDomain] = useState(false);
+  const [copiedAppLink, setCopiedAppLink] = useState(false);
   const [bgFailed, setBgFailed] = useState(false);
 
   const authSettingsUrl = `https://console.firebase.google.com/project/${resolvedFirebaseConfig.projectId}/authentication/settings`;
+  const activeError = error || authError?.message || null;
+  const activeErrorCode = errorCode || authError?.code || null;
+  const isStorageOrStateError =
+    activeErrorCode === 'auth/missing-initial-state' ||
+    activeErrorCode === 'auth/web-storage-unsupported' ||
+    activeErrorCode === 'auth/operation-not-supported-in-this-environment';
 
   const handleCopyDomain = async () => {
     if (!unauthorizedDomain) return;
@@ -26,26 +34,49 @@ export const AuthModal: React.FC = () => {
     }
   };
 
+  const handleCopyAppLink = async () => {
+    if (typeof window === 'undefined') return;
+    try {
+      await navigator.clipboard.writeText(window.location.origin);
+      setCopiedAppLink(true);
+      setTimeout(() => setCopiedAppLink(false), 2000);
+    } catch {
+      // Clipboard may be restricted in some browsers
+    }
+  };
+
   const handleGoogleSignIn = async () => {
     setError(null);
+    setErrorCode(null);
     setUnauthorizedDomain(null);
+    clearAuthError();
     setLoading(true);
     try {
       await signInWithGoogle();
     } catch (err: any) {
-      if (err?.code === 'auth/popup-closed-by-user') {
+      const code = err?.code as string | undefined;
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         return;
       }
       console.warn('Google sign-in notice:', err);
-      if (err?.code === 'auth/unauthorized-domain') {
+      setErrorCode(code || null);
+      if (code === 'auth/unauthorized-domain') {
         const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
         setUnauthorizedDomain(currentHost || 'this domain');
         setError(
           `The domain "${currentHost || 'this domain'}" is not yet authorized for Google Sign-In in Firebase.`
         );
-      } else if (err?.code === 'auth/popup-blocked') {
-        setError('Sign-in popup was blocked by your browser. Please allow popups and try again.');
-      } else if (err?.code === 'auth/network-request-failed') {
+      } else if (code === 'auth/missing-initial-state') {
+        setError(
+          'Browser storage was cleared or isolated during sign-in (common in mobile tabs, private mode, or in-app browsers). Please allow cookies, close old login tabs, and tap "Continue with Google" again.'
+        );
+      } else if (code === 'auth/popup-blocked') {
+        setError('Sign-in popup was blocked by your browser. Please allow popups for this site and try again.');
+      } else if (code === 'auth/web-storage-unsupported' || code === 'auth/operation-not-supported-in-this-environment') {
+        setError(
+          'This browser does not allow required storage for Google Sign-In. Please enable cookies or open Connect Nepal in Chrome or Safari.'
+        );
+      } else if (code === 'auth/network-request-failed') {
         setError('Network error. Please check your internet connection and try again.');
       } else {
         setError(err?.message || 'Google sign-in failed. Please try again.');
@@ -106,12 +137,24 @@ export const AuthModal: React.FC = () => {
         </div>
 
         {/* Error feedback */}
-        {error && (
+        {activeError && (
           <div className="mb-5 p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs space-y-2.5">
             <div className="flex items-start gap-2.5">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-500" />
-              <span className="leading-relaxed">{error}</span>
+              <span className="leading-relaxed">{activeError}</span>
             </div>
+            {isStorageOrStateError && (
+              <div className="pl-6 flex flex-wrap items-center gap-2 text-[11px]">
+                <button
+                  type="button"
+                  onClick={handleCopyAppLink}
+                  className="px-2.5 py-1.5 rounded-lg bg-white/90 dark:bg-slate-900/80 border border-rose-200 dark:border-rose-800 text-slate-900 dark:text-slate-100 font-semibold flex items-center gap-1 cursor-pointer hover:bg-white dark:hover:bg-slate-900 transition-colors"
+                >
+                  {copiedAppLink ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedAppLink ? 'Link Copied' : 'Copy Link for Chrome'}</span>
+                </button>
+              </div>
+            )}
             {unauthorizedDomain && (
               <div className="pl-6 space-y-2 text-[11px] text-rose-800 dark:text-rose-200">
                 <p className="leading-relaxed">

@@ -3655,6 +3655,16 @@
     }
   }
 
+  .bg-white\/90 {
+    background-color: #ffffffe6;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .bg-white\/90 {
+      background-color: color-mix(in oklab, var(--color-white) 90%, transparent);
+    }
+  }
+
   .bg-white\/95 {
     background-color: #fffffff2;
   }
@@ -9160,6 +9170,10 @@
       .dark\:hover\:bg-slate-800\/80:where(.dark, .dark *):hover {
         background-color: color-mix(in oklab, var(--color-slate-800) 80%, transparent);
       }
+    }
+
+    .dark\:hover\:bg-slate-900:where(.dark, .dark *):hover {
+      background-color: var(--color-slate-900);
     }
 
     .dark\:hover\:bg-slate-900\/40:where(.dark, .dark *):hover {

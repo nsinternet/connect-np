@@ -23262,6 +23262,51 @@ function pendingRedirectKey(auth) {
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
+/**
+* Returns a {@link UserCredential} from the redirect-based sign-in flow.
+*
+* @remarks
+* If sign-in succeeded, returns the signed in user. If sign-in was unsuccessful, fails with an
+* error. If no redirect operation was called, returns `null`.
+*
+* This method does not work in a Node.js environment or with {@link Auth} instances created with a
+* {@link @firebase/app#FirebaseServerApp}.
+*
+* @example
+* ```javascript
+* // Sign in using a redirect.
+* const provider = new FacebookAuthProvider();
+* // You can add additional scopes to the provider:
+* provider.addScope('user_birthday');
+* // Start a sign in process for an unauthenticated user.
+* await signInWithRedirect(auth, provider);
+* // This will trigger a full page redirect away from your app
+*
+* // After returning from the redirect when your app initializes you can obtain the result
+* const result = await getRedirectResult(auth);
+* if (result) {
+*   // This is the signed-in user
+*   const user = result.user;
+*   // This gives you a Facebook Access Token.
+*   const credential = provider.credentialFromResult(auth, result);
+*   const token = credential.accessToken;
+* }
+* // As this API can be used for sign-in, linking and reauthentication,
+* // check the operationType to determine what triggered this redirect
+* // operation.
+* const operationType = result.operationType;
+* ```
+*
+* @param auth - The {@link Auth} instance.
+* @param resolver - An instance of {@link PopupRedirectResolver}, optional
+* if already supplied to {@link initializeAuth} or provided by {@link getAuth}.
+*
+* @public
+*/
+async function getRedirectResult(auth, resolver) {
+	await _castAuth(auth)._initializationPromise;
+	return _getRedirectResult(auth, resolver, false);
+}
 async function _getRedirectResult(auth, resolverExtern, bypassAuthState = false) {
 	if (_isFirebaseServerApp(auth.app)) return Promise.reject(_serverAppCurrentUserOperationNotSupportedError(auth));
 	const authInternal = _castAuth(auth);
@@ -54357,8 +54402,18 @@ function resolveFirebaseConfig() {
 }
 var resolvedFirebaseConfig = resolveFirebaseConfig();
 var app = !getApps().length ? initializeApp(resolvedFirebaseConfig) : getApp();
+var resolvedAuth;
+if (typeof window !== "undefined") try {
+	resolvedAuth = initializeAuth(app, {
+		persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+		popupRedirectResolver: browserPopupRedirectResolver
+	});
+} catch {
+	resolvedAuth = getAuth(app);
+}
+else resolvedAuth = getAuth(app);
 var db = getFirestore(app, resolvedFirebaseConfig.firestoreDatabaseId);
-var auth = getAuth(app);
+var auth = resolvedAuth;
 var storage = getStorage(app);
 async function testConnection() {
 	try {
@@ -54447,6 +54502,8 @@ var AuthProvider = ({ children }) => {
 	const [userProfile, setUserProfile] = (0, import_react.useState)(null);
 	const [loading, setLoading] = (0, import_react.useState)(true);
 	const [profileSyncError, setProfileSyncError] = (0, import_react.useState)(null);
+	const [authError, setAuthError] = (0, import_react.useState)(null);
+	const clearAuthError = () => setAuthError(null);
 	const pendingSignUpRef = (0, import_react.useRef)(null);
 	const buildNewUserProfile = (user, override) => {
 		const emailLower = (user.email || "").toLowerCase();
@@ -54528,23 +54585,49 @@ var AuthProvider = ({ children }) => {
 		}
 	};
 	(0, import_react.useEffect)(() => {
+		let active = true;
+		getRedirectResult(auth).then(async (result) => {
+			if (!active) return;
+			if (result?.user) {
+				setAuthError(null);
+				await syncUserProfile(result.user);
+			}
+		}).catch((err) => {
+			if (!active) return;
+			const code = err?.code;
+			if (code === "auth/no-auth-event" || code === "auth/popup-closed-by-user") return;
+			console.warn("Auth redirect check notice:", err);
+			if (code === "auth/missing-initial-state") setAuthError({
+				code,
+				message: "Your browser cleared or isolated the sign-in session. Please tap \"Continue with Google\" again (or open this app directly in Chrome)."
+			});
+			else if (err?.message) setAuthError({
+				code,
+				message: err.message
+			});
+		});
 		const unsubscribe = onAuthStateChanged(auth, async (user) => {
 			setCurrentUser(user);
-			if (user) try {
-				await syncUserProfile(user);
-			} catch (err) {
-				console.error("Profile sync failed on auth state change:", err);
-				setProfileSyncError("We had trouble loading your profile from the server. Some features may be limited until you retry.");
-			} finally {
-				setLoading(false);
-			}
-			else {
+			if (user) {
+				setAuthError(null);
+				try {
+					await syncUserProfile(user);
+				} catch (err) {
+					console.error("Profile sync failed on auth state change:", err);
+					setProfileSyncError("We had trouble loading your profile from the server. Some features may be limited until you retry.");
+				} finally {
+					setLoading(false);
+				}
+			} else {
 				setUserProfile(null);
 				setProfileSyncError(null);
 				setLoading(false);
 			}
 		});
-		return () => unsubscribe();
+		return () => {
+			active = false;
+			unsubscribe();
+		};
 	}, []);
 	(0, import_react.useEffect)(() => {
 		const handleBeforeUnload = () => {
@@ -54557,6 +54640,7 @@ var AuthProvider = ({ children }) => {
 		return () => window.removeEventListener("beforeunload", handleBeforeUnload);
 	}, [currentUser]);
 	const signInWithGoogle = async () => {
+		setAuthError(null);
 		const provider = new GoogleAuthProvider();
 		provider.setCustomParameters({ prompt: "select_account" });
 		const result = await signInWithPopup(auth, provider);
@@ -54677,6 +54761,8 @@ var AuthProvider = ({ children }) => {
 			userProfile,
 			loading,
 			profileSyncError,
+			authError,
+			clearAuthError,
 			retryProfileSync,
 			isAdmin,
 			signInWithGoogle,
@@ -60958,13 +61044,18 @@ var MobileBottomNav = ({ activeTab, setActiveTab, unreadChatCount = 0, pendingFr
 var connect_nepal_2_hero_1795145566319_default = "/assets/connect_nepal_2_hero_1795145566319-4IsONUe6.jpg";
 // src/components/AuthModal.tsx
 var AuthModal = () => {
-	const { signInWithGoogle } = useAuth();
+	const { signInWithGoogle, authError, clearAuthError } = useAuth();
 	const [loading, setLoading] = (0, import_react.useState)(false);
 	const [error, setError] = (0, import_react.useState)(null);
+	const [errorCode, setErrorCode] = (0, import_react.useState)(null);
 	const [unauthorizedDomain, setUnauthorizedDomain] = (0, import_react.useState)(null);
 	const [copiedDomain, setCopiedDomain] = (0, import_react.useState)(false);
+	const [copiedAppLink, setCopiedAppLink] = (0, import_react.useState)(false);
 	const [bgFailed, setBgFailed] = (0, import_react.useState)(false);
 	const authSettingsUrl = `https://console.firebase.google.com/project/${resolvedFirebaseConfig.projectId}/authentication/settings`;
+	const activeError = error || authError?.message || null;
+	const activeErrorCode = errorCode || authError?.code || null;
+	const isStorageOrStateError = activeErrorCode === "auth/missing-initial-state" || activeErrorCode === "auth/web-storage-unsupported" || activeErrorCode === "auth/operation-not-supported-in-this-environment";
 	const handleCopyDomain = async () => {
 		if (!unauthorizedDomain) return;
 		try {
@@ -60973,21 +61064,35 @@ var AuthModal = () => {
 			setTimeout(() => setCopiedDomain(false), 2e3);
 		} catch {}
 	};
+	const handleCopyAppLink = async () => {
+		if (typeof window === "undefined") return;
+		try {
+			await navigator.clipboard.writeText(window.location.origin);
+			setCopiedAppLink(true);
+			setTimeout(() => setCopiedAppLink(false), 2e3);
+		} catch {}
+	};
 	const handleGoogleSignIn = async () => {
 		setError(null);
+		setErrorCode(null);
 		setUnauthorizedDomain(null);
+		clearAuthError();
 		setLoading(true);
 		try {
 			await signInWithGoogle();
 		} catch (err) {
-			if (err?.code === "auth/popup-closed-by-user") return;
+			const code = err?.code;
+			if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return;
 			console.warn("Google sign-in notice:", err);
-			if (err?.code === "auth/unauthorized-domain") {
+			setErrorCode(code || null);
+			if (code === "auth/unauthorized-domain") {
 				const currentHost = typeof window !== "undefined" ? window.location.hostname : "";
 				setUnauthorizedDomain(currentHost || "this domain");
 				setError(`The domain "${currentHost || "this domain"}" is not yet authorized for Google Sign-In in Firebase.`);
-			} else if (err?.code === "auth/popup-blocked") setError("Sign-in popup was blocked by your browser. Please allow popups and try again.");
-			else if (err?.code === "auth/network-request-failed") setError("Network error. Please check your internet connection and try again.");
+			} else if (code === "auth/missing-initial-state") setError("Browser storage was cleared or isolated during sign-in (common in mobile tabs, private mode, or in-app browsers). Please allow cookies, close old login tabs, and tap \"Continue with Google\" again.");
+			else if (code === "auth/popup-blocked") setError("Sign-in popup was blocked by your browser. Please allow popups for this site and try again.");
+			else if (code === "auth/web-storage-unsupported" || code === "auth/operation-not-supported-in-this-environment") setError("This browser does not allow required storage for Google Sign-In. Please enable cookies or open Connect Nepal in Chrome or Safari.");
+			else if (code === "auth/network-request-failed") setError("Network error. Please check your internet connection and try again.");
 			else setError(err?.message || "Google sign-in failed. Please try again.");
 		} finally {
 			setLoading(false);
@@ -61066,46 +61171,58 @@ var AuthModal = () => {
 							})
 						]
 					}),
-					error && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					activeError && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "mb-5 p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs space-y-2.5",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex items-start gap-2.5",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleAlert, { className: "w-4 h-4 shrink-0 mt-0.5 text-rose-500" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "leading-relaxed",
-								children: error
-							})]
-						}), unauthorizedDomain && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "pl-6 space-y-2 text-[11px] text-rose-800 dark:text-rose-200",
-							children: [
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-start gap-2.5",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleAlert, { className: "w-4 h-4 shrink-0 mt-0.5 text-rose-500" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 									className: "leading-relaxed",
-									children: [
-										"Add this domain in Firebase Console → ",
-										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: "Authentication → Settings → Authorized domains" }),
-										":"
-									]
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "flex items-center gap-2",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", {
-										className: "flex-1 px-2.5 py-1.5 rounded-lg bg-white/80 dark:bg-slate-900/80 border border-rose-200 dark:border-rose-800 font-mono text-[11px] text-slate-900 dark:text-slate-100 truncate",
-										children: unauthorizedDomain
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-										type: "button",
-										onClick: handleCopyDomain,
-										className: "px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold flex items-center gap-1 shrink-0 cursor-pointer transition-colors",
-										children: [copiedDomain ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-3.5 h-3.5" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Copy, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: copiedDomain ? "Copied" : "Copy" })]
-									})]
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", {
-									href: authSettingsUrl,
-									target: "_blank",
-									rel: "noopener noreferrer",
-									className: "inline-flex items-center gap-1.5 font-bold text-[#003893] dark:text-blue-400 hover:underline pt-0.5",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Open Firebase Authorized Domains" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ExternalLink, { className: "w-3.5 h-3.5" })]
+									children: activeError
+								})]
+							}),
+							isStorageOrStateError && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "pl-6 flex flex-wrap items-center gap-2 text-[11px]",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									onClick: handleCopyAppLink,
+									className: "px-2.5 py-1.5 rounded-lg bg-white/90 dark:bg-slate-900/80 border border-rose-200 dark:border-rose-800 text-slate-900 dark:text-slate-100 font-semibold flex items-center gap-1 cursor-pointer hover:bg-white dark:hover:bg-slate-900 transition-colors",
+									children: [copiedAppLink ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-3.5 h-3.5 text-emerald-600" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Copy, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: copiedAppLink ? "Link Copied" : "Copy Link for Chrome" })]
 								})
-							]
-						})]
+							}),
+							unauthorizedDomain && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "pl-6 space-y-2 text-[11px] text-rose-800 dark:text-rose-200",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+										className: "leading-relaxed",
+										children: [
+											"Add this domain in Firebase Console → ",
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: "Authentication → Settings → Authorized domains" }),
+											":"
+										]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center gap-2",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", {
+											className: "flex-1 px-2.5 py-1.5 rounded-lg bg-white/80 dark:bg-slate-900/80 border border-rose-200 dark:border-rose-800 font-mono text-[11px] text-slate-900 dark:text-slate-100 truncate",
+											children: unauthorizedDomain
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											onClick: handleCopyDomain,
+											className: "px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold flex items-center gap-1 shrink-0 cursor-pointer transition-colors",
+											children: [copiedDomain ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-3.5 h-3.5" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Copy, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: copiedDomain ? "Copied" : "Copy" })]
+										})]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", {
+										href: authSettingsUrl,
+										target: "_blank",
+										rel: "noopener noreferrer",
+										className: "inline-flex items-center gap-1.5 font-bold text-[#003893] dark:text-blue-400 hover:underline pt-0.5",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Open Firebase Authorized Domains" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ExternalLink, { className: "w-3.5 h-3.5" })]
+									})
+								]
+							})
+						]
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 						type: "button",

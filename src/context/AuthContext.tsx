@@ -3,6 +3,7 @@ import {
   User as FirebaseUser,
   onAuthStateChanged,
   signInWithPopup,
+  getRedirectResult,
   GoogleAuthProvider,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -26,6 +27,8 @@ interface AuthContextType {
   userProfile: UserProfile | null;
   loading: boolean;
   profileSyncError: string | null;
+  authError: { code?: string; message: string } | null;
+  clearAuthError: () => void;
   retryProfileSync: () => Promise<void>;
   isAdmin: boolean;
   signInWithGoogle: () => Promise<void>;
@@ -47,6 +50,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [profileSyncError, setProfileSyncError] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<{ code?: string; message: string } | null>(null);
+
+  const clearAuthError = () => setAuthError(null);
 
   // Holds signup fields during createUserWithEmailAndPassword so onAuthStateChanged
   // does not race and overwrite the chosen name/username/phone with random defaults.
@@ -178,9 +184,39 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   useEffect(() => {
+    let active = true;
+
+    // Recover any pending redirect result if the user was redirected back from Google Auth
+    getRedirectResult(auth)
+      .then(async (result) => {
+        if (!active) return;
+        if (result?.user) {
+          setAuthError(null);
+          await syncUserProfile(result.user);
+        }
+      })
+      .catch((err: any) => {
+        if (!active) return;
+        const code = err?.code as string | undefined;
+        if (code === 'auth/no-auth-event' || code === 'auth/popup-closed-by-user') {
+          return;
+        }
+        console.warn('Auth redirect check notice:', err);
+        if (code === 'auth/missing-initial-state') {
+          setAuthError({
+            code,
+            message:
+              'Your browser cleared or isolated the sign-in session. Please tap "Continue with Google" again (or open this app directly in Chrome).',
+          });
+        } else if (err?.message) {
+          setAuthError({ code, message: err.message });
+        }
+      });
+
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setCurrentUser(user);
       if (user) {
+        setAuthError(null);
         try {
           await syncUserProfile(user);
         } catch (err) {
@@ -196,7 +232,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     });
 
-    return () => unsubscribe();
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   // Update presence status on page unload
@@ -215,6 +254,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [currentUser]);
 
   const signInWithGoogle = async () => {
+    setAuthError(null);
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
     const result = await signInWithPopup(auth, provider);
@@ -396,6 +436,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         userProfile,
         loading,
         profileSyncError,
+        authError,
+        clearAuthError,
         retryProfileSync,
         isAdmin,
         signInWithGoogle,

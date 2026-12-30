@@ -3,6 +3,7 @@ import express from 'express';
 import type { Request, Response } from 'express';
 import fs from 'fs';
 import http from 'http';
+import https from 'https';
 import crypto from 'crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -291,6 +292,86 @@ async function startServer() {
     }
     next();
   });
+
+  // Ensure popups (Firebase Google Sign-In) can always communicate via window.opener
+  app.use((req: Request, res: Response, next) => {
+    if (!req.path.startsWith('/api/')) {
+      res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    }
+    next();
+  });
+
+  // Same-origin Firebase Auth handler proxy (/__/auth/* and /__/firebase/*)
+  // Eliminates cross-origin sessionStorage partitioning when VITE_FIREBASE_AUTH_DOMAIN matches the app domain
+  let firebaseAuthHost = '';
+  try {
+    const cfgPath = path.join(__dirname, 'firebase-applet-config.json');
+    if (fs.existsSync(cfgPath)) {
+      const rawCfg = JSON.parse(fs.readFileSync(cfgPath, 'utf-8')) as { authDomain?: string };
+      if (typeof rawCfg.authDomain === 'string' && /^[a-z0-9.-]+\.(firebaseapp\.com|web\.app)$/i.test(rawCfg.authDomain)) {
+        firebaseAuthHost = rawCfg.authDomain;
+      }
+    }
+  } catch (err) {
+    console.warn('Could not load firebase-applet-config.json for auth proxy:', err);
+  }
+
+  if (firebaseAuthHost) {
+    app.use(['/__/auth', '/__/firebase'], (req: Request, res: Response) => {
+      const forwardHeaders: http.OutgoingHttpHeaders = {
+        host: firebaseAuthHost,
+      };
+      if (req.headers['user-agent']) forwardHeaders['user-agent'] = req.headers['user-agent'];
+      if (req.headers['accept']) forwardHeaders['accept'] = req.headers['accept'];
+      if (req.headers['accept-language']) forwardHeaders['accept-language'] = req.headers['accept-language'];
+      if (req.headers['content-type']) forwardHeaders['content-type'] = req.headers['content-type'];
+      if (req.headers['cookie']) forwardHeaders['cookie'] = req.headers['cookie'];
+
+      const proxyReq = https.request(
+        {
+          hostname: firebaseAuthHost,
+          port: 443,
+          path: req.originalUrl,
+          method: req.method,
+          headers: forwardHeaders,
+        },
+        (proxyRes) => {
+          const outHeaders: http.OutgoingHttpHeaders = {};
+          for (const [k, v] of Object.entries(proxyRes.headers)) {
+            if (!v) continue;
+            const lower = k.toLowerCase();
+            if (lower === 'x-frame-options' || lower === 'cross-origin-opener-policy') continue;
+            if (lower === 'set-cookie' && Array.isArray(v)) {
+              outHeaders[k] = v.map((cookieStr) => cookieStr.replace(/;\s*Domain=[^;]+/gi, ''));
+              continue;
+            }
+            outHeaders[k] = v;
+          }
+          outHeaders['Cross-Origin-Opener-Policy'] = 'same-origin-allow-popups';
+          res.writeHead(proxyRes.statusCode || 502, outHeaders);
+          proxyRes.pipe(res);
+        }
+      );
+
+      proxyReq.on('error', (err) => {
+        console.error('Firebase auth proxy error:', err);
+        if (!res.headersSent) {
+          res.status(502).send('Authentication service temporarily unavailable.');
+        } else {
+          res.end();
+        }
+      });
+
+      if (req.method !== 'GET' && req.method !== 'HEAD' && req.body && Object.keys(req.body).length > 0) {
+        const bodyData = JSON.stringify(req.body);
+        proxyReq.setHeader('Content-Length', Buffer.byteLength(bodyData));
+        proxyReq.write(bodyData);
+        proxyReq.end();
+      } else {
+        req.pipe(proxyReq);
+      }
+    });
+  }
 
   // Health check
   app.get('/api/health', (_req: Request, res: Response) => {
