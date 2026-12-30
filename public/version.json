@@ -1,0 +1,13 @@
+{
+  "version": "2.0.0",
+  "versionCode": 20,
+  "title": "Connect Nepal 2.0 Update",
+  "releaseNotes": [
+    "Improved Google Sign-In reliability across mobile browsers and Android APK",
+    "Added in-app update popup for new web and Android APK releases",
+    "Performance, media playback, and stability improvements"
+  ],
+  "apkUrl": "https://github.com/nsinternet/connect-np/releases/latest",
+  "forceUpdate": false,
+  "updatedAt": "2026-12-30"
+}

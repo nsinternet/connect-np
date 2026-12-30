@@ -810,6 +810,10 @@
     z-index: 70;
   }
 
+  .z-\[100\] {
+    z-index: 100;
+  }
+
   .container {
     width: 100%;
   }
@@ -2731,6 +2735,10 @@
     background-color: #090d16;
   }
 
+  .bg-\[\#090D16\]\/75 {
+    background-color: oklab(15.9628% -.00156844 -.0202709 / .75);
+  }
+
   .bg-\[\#131B2E\] {
     background-color: #131b2e;
   }
@@ -2854,6 +2862,16 @@
   @supports (color: color-mix(in lab, red, red)) {
     .bg-black\/15 {
       background-color: color-mix(in oklab, var(--color-black) 15%, transparent);
+    }
+  }
+
+  .bg-black\/20 {
+    background-color: #0003;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .bg-black\/20 {
+      background-color: color-mix(in oklab, var(--color-black) 20%, transparent);
     }
   }
 
@@ -4900,6 +4918,11 @@
     letter-spacing: .14em;
   }
 
+  .tracking-\[0\.16em\] {
+    --tw-tracking: .16em;
+    letter-spacing: .16em;
+  }
+
   .tracking-\[0\.18em\] {
     --tw-tracking: .18em;
     letter-spacing: .18em;
@@ -6530,6 +6553,16 @@
       }
     }
 
+    .hover\:bg-white\/25:hover {
+      background-color: #ffffff40;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:bg-white\/25:hover {
+        background-color: color-mix(in oklab, var(--color-white) 25%, transparent);
+      }
+    }
+
     .hover\:bg-white\/70:hover {
       background-color: #ffffffb3;
     }
@@ -6821,6 +6854,10 @@
     opacity: .6;
   }
 
+  .disabled\:opacity-70:disabled {
+    opacity: .7;
+  }
+
   @media (min-width: 40rem) {
     .sm\:col-span-2 {
       grid-column: span 2 / span 2;
@@ -6936,6 +6973,14 @@
 
     .sm\:max-w-\[82\%\] {
       max-width: 82%;
+    }
+
+    .sm\:flex-1 {
+      flex: 1;
+    }
+
+    .sm\:flex-\[1\.5\] {
+      flex: 1.5;
     }
 
     .sm\:flex-initial {

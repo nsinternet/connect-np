@@ -38,6 +38,7 @@ import { StoryViewer } from './components/Stories/StoryViewer';
 import { AdminDashboardModal } from './components/Admin/AdminDashboardModal';
 import { ReportModal } from './components/ReportModal';
 import { InstallPromptModal } from './components/InstallPromptModal';
+import { AppUpdateModal } from './components/AppUpdateModal';
 import { BuyPurpleTickModal } from './components/Verification/BuyPurpleTickModal';
 import { NepaliCalendarView } from './components/Calendar/NepaliCalendarView';
 import { MonetizationView } from './components/Monetization/MonetizationView';
@@ -1049,6 +1050,7 @@ export default function App() {
       <AuthProvider>
         <RadioProvider>
           <MainApp />
+          <AppUpdateModal />
         </RadioProvider>
       </AuthProvider>
     </AppErrorBoundary>
